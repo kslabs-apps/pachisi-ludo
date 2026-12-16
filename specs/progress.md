@@ -1,3 +1,22 @@
 # Progress
 
 - Initialized 2026-12-16 via `new-app.mjs` (`kotlin`, platforms: `android`).
+- 2026-12-16: version 1 written: rules engine, all screens, English and Hindi, saved game, device self-test.
+
+## What works
+
+- ks-utility is pinned to `v0.32.0` (`c0870a7`); the workflows are `ci.yml`, `ks-utility-bump.yml` and `release.yml` as in `ks-zipextractor` (self-test on, no macOS job because the app is Android only). `suite-check` is clean.
+- `./gradlew check` passes (37 tests of the rules, 3 of the app, lint, language files, no-permission check), and so do `assembleDebug`, `assembleDebugAndroidTest` and the minified DEV build (`assembleRelease -PksVariant=dev`).
+- The device self-test passes all 14 steps on the headless `ks-phone-36` in about 135 s (the whole game is 73 s of it); `run-selftest.mjs` accepts its result line. `TextCutOffTest` (2 tests) passes.
+- The minified DEV build, signed with a throwaway key, started on the emulator, played 8 turns, was stopped by force in a game, and "Continue game" brought back the same board; no crash in the log.
+- Setup, game, settings and result were looked at in English and Hindi, light and dark, upright and on the side, by the self-test's component-tree audit and by screenshot. Nothing was wrong beyond `LD-002`.
+
+## About the hang
+
+The self-test never hung because of the app. The runs that "hung" were a Mac that idle-slept in the middle of a headless emulator round: the host's `timeout 240` stands still while it sleeps, and the emulator's clock jumps on wake, so a one-second test took a quarter of an hour of wall time and the suite's own deadline fired at "waiting for the roll". Changed: a round holds the Mac awake (`caffeinate -i -w $$`), and the suite measures its time with the uptime clock (see [Testing](testing.md)). Also changed, as the cause of other stalls or as hardening: the self-test's own "cut off" measure called every short Hindi text cut off (`LD-001`); `waitFor` and the whole-game loop are bounded by a 225 s suite deadline and a watchdog that writes the stacks of the test process; the screen is kept on, because the computer players stop when the app is not in front; and running `connectedDebugAndroidTest` inside the emulator lock while it waits for the build lock can block two workers on each other (build first, then one capped `am instrument`). One earlier stall in the whole-game step (before the screen was kept on) was not explained. No Compose animation without an end exists in the app.
+
+## Next step
+
+1. Push is the orchestrator's: `dev` is ready for it.
+2. When the repository is on GitHub: run CI by hand once, then a release rehearsal (`Release`, manual, DEV build) to see the self-test pass on a runner.
+3. Not checked: Android versions older than 16 (the emulator is API 36), a tablet by screenshot (the self-test audits the component tree at 1600x2560 and 2560x1600), TalkBack speech.

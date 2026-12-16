@@ -1,0 +1,16 @@
+pachisi-ludo 1
+mode=TEAMS
+out=1
+threeSixes=true
+captureToEnter=false
+carryOver=true
+autoMove=false
+RED=HUMAN,2,57,57,57,57
+GREEN=COMPUTER,0,14,-1,-1,-1
+YELLOW=HUMAN,1,50,53,-1,0
+BLUE=COMPUTER,0,0,0,9,-1
+turn=RED
+phase=MOVE
+die=6
+sixes=1
+places=RED

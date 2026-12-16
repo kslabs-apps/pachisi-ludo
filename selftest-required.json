@@ -1,0 +1,16 @@
+[
+  "permissions.none",
+  "setup.modes",
+  "game.capture",
+  "game.safe-star",
+  "game.three-sixes",
+  "game.team",
+  "game.computer",
+  "game.save-resume",
+  "game.win-rematch",
+  "game.whole",
+  "u1.language",
+  "u2.theme",
+  "u3.sizes",
+  "u4.upgrade"
+]

@@ -1,0 +1,41 @@
+# Pachisi Ludo
+
+English · [हिंदी में पढ़ें](README.hi.md)
+
+> Part of the [KS Labs](https://github.com/kslabs-apps).
+
+Offline Ludo for friends and family on one phone or tablet. Two to four players or two teams, and the computer can take any seat. No ads, no accounts, no permissions, no internet.
+
+## Playing
+
+1. Choose the number of players, or two teams of two.
+2. Tap a colour to switch it between a person and the computer.
+3. Choose how many tokens begin on the board and the house rules, then **Start game**.
+4. Tap your corner to roll, then tap a ringed token to move it.
+
+The game is saved after every roll and move, so you can close the app at any time and continue later. The full rules are in [specs/rules.md](specs/rules.md).
+
+## Android
+
+Android 8.0 or later, phone or tablet. English and Hindi.
+
+## Building
+
+```bash
+git clone --recurse-submodules https://github.com/kslabs-apps/pachisi-ludo.git pachisi-ludo
+cd pachisi-ludo
+./gradlew :mobile:android:assembleDebug   # mobile/android/build/outputs/apk/debug/
+./gradlew check                           # unit tests, lint, language files, no-permission check
+```
+
+Needs JDK 17, the Android SDK (compile SDK 37) and Node 23.6 or later (for the language tool). The design is in [specs/](specs/index.md); how it is tested is in [specs/testing.md](specs/testing.md).
+
+## Privacy and licence
+
+The app collects nothing: [PRIVACY.md](PRIVACY.md). MIT licence: [LICENSE](LICENSE).
+
+## What it is made of
+
+- **Artwork:** the board, tokens, die and icons are drawn in code or as vector shapes for this app. There are no bitmap, font or sound files, and nothing is taken from another game. The text uses the fonts of the phone.
+- **Libraries:** AndroidX, Jetpack Compose and Material 3 (Apache License 2.0), and [ks-utility](https://github.com/kslabs-apps/ks-utility) (MIT, a pinned submodule). JUnit and AndroidX Test are used only for tests.
+- Pachisi is a traditional game; this app contains its own implementation of the rules in [specs/rules.md](specs/rules.md).
