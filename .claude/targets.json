@@ -1,0 +1,9 @@
+{
+  "app": "ks-ludo",
+  "targets": [
+    "android-phone"
+  ],
+  "agents": [
+    "android-phone-agent"
+  ]
+}
