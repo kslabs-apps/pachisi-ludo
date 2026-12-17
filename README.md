@@ -10,8 +10,9 @@ Offline Ludo for friends and family on one phone or tablet. Two to four players 
 
 1. Choose the number of players, or two teams of two.
 2. Tap a colour to switch it between a person and the computer.
-3. Choose how many tokens begin on the board and the house rules, then **Start game**.
-4. Tap your corner to roll, then tap a ringed token to move it.
+3. If you like, type your own names, up to 8 letters each.
+4. Choose how many tokens begin on the board and the house rules, then **Start game**.
+5. Tap your corner to roll, then tap a ringed token to move it.
 
 The game is saved after every roll and move, so you can close the app at any time and continue later. The full rules are in [specs/rules.md](specs/rules.md).
 

@@ -2,12 +2,13 @@
 
 - Initialized 2026-12-16 via `new-app.mjs` (`kotlin`, platforms: `android`).
 - 2026-12-16: version 1 written: rules engine, all screens, English and Hindi, saved game, device self-test.
+- 2026-12-17: people can use their own names ([Screens](screens.md), "Names"), on the branch `feat/player-names`.
 
 ## What works
 
 - ks-utility is pinned to `v0.32.0` (`c0870a7`); the workflows are `ci.yml`, `ks-utility-bump.yml` and `release.yml` as in `ks-zipextractor` (self-test on, no macOS job because the app is Android only). `suite-check` is clean.
-- `./gradlew check` passes (37 tests of the rules, 3 of the app, lint, language files, no-permission check), and so do `assembleDebug`, `assembleDebugAndroidTest` and the minified DEV build (`assembleRelease -PksVariant=dev`).
-- The device self-test passes all 14 steps on the headless `ks-phone-36` in about 135 s (the whole game is 73 s of it); `run-selftest.mjs` accepts its result line. `TextCutOffTest` (2 tests) passes.
+- `./gradlew check` passes (37 tests of the rules, 16 of the app, lint, language files, no-permission check), and so do `assembleDebug`, `assembleDebugAndroidTest` and the minified DEV build (`assembleRelease -PksVariant=dev`).
+- The device self-test passes all 15 steps on the headless `ks-phone-36` in about 125 s, twice that on a busy Mac (the whole game is 45 s of it; its rolls are those of a short game); `run-selftest.mjs` accepts its result line. `TextCutOffTest` (3 tests) passes.
 - The minified DEV build, signed with a throwaway key, started on the emulator, played 8 turns, was stopped by force in a game, and "Continue game" brought back the same board; no crash in the log.
 - Setup, game, settings and result were looked at in English and Hindi, light and dark, upright and on the side, by the self-test's component-tree audit and by screenshot. Nothing was wrong beyond `LD-002`.
 
@@ -17,6 +18,6 @@ The self-test never hung because of the app. The runs that "hung" were a Mac tha
 
 ## Next step
 
-1. Push is the orchestrator's: `dev` is ready for it.
+1. Push and merge are the orchestrator's: `feat/player-names` is ready for it.
 2. When the repository is on GitHub: run CI by hand once, then a release rehearsal (`Release`, manual, DEV build) to see the self-test pass on a runner.
 3. Not checked: Android versions older than 16 (the emulator is API 36), a tablet by screenshot (the self-test audits the component tree at 1600x2560 and 2560x1600), TalkBack speech.

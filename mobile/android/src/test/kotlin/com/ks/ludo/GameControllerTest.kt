@@ -1,0 +1,85 @@
+package com.ks.ludo
+
+import android.content.SharedPreferences
+import com.ks.ludo.engine.LudoColor
+import com.ks.ludo.engine.Mode
+import com.ks.ludo.engine.Rules
+import com.ks.ludo.engine.SavedGame
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Test
+import java.io.File
+
+class GameControllerTest {
+    private val prefs = MemoryPreferences()
+
+    /** A new controller reads what is saved, as a new process does. */
+    private fun open() = GameController(prefs) { 1 }
+
+    @Test fun `a save from before there were names opens unchanged`() {
+        val text = File("src/androidTest/assets/save-v1.txt").readText()
+        prefs.values += mapOf("game" to text, "setup" to text, "computers" to setOf("GREEN", "BLUE"))
+        val game = open()
+        val state = checkNotNull(game.inProgress)
+        assertEquals(text.trim(), SavedGame.write(state).trim())
+        assertEquals(emptyMap<LudoColor, String>(), game.names(state))
+        assertEquals(Setup(state.rules, setOf(LudoColor.GREEN, LudoColor.BLUE)), game.setup)
+    }
+
+    @Test fun `names stay with the saved game, the rematch and the next setup`() {
+        val people = mapOf(LudoColor.RED to "अमित=1", LudoColor.YELLOW to "अमित=1")
+        val setup = Setup(Rules(Mode.FOUR), setOf(LudoColor.BLUE), people + (LudoColor.BLUE to "Ravi"))
+        open().start(setup)
+
+        val later = open()
+        assertEquals(setup, later.setup)
+        // The computer has Ravi's seat now; his name waits in the setup.
+        assertEquals(people, later.names(checkNotNull(later.game)))
+
+        // A draft of the next game leaves the names of this one alone.
+        later.setup = Setup()
+        assertEquals(people, later.names(checkNotNull(later.game)))
+        later.again()
+        assertEquals(setup, later.setup)
+        assertEquals(people, later.names(checkNotNull(open().game)))
+    }
+
+    @Test fun `damaged names are cleaned or ignored`() {
+        open().start(Setup(computers = emptySet()))
+        prefs.values["names"] = setOf("RED=  Maximiliana\n", "GREEN=‮", "PINK=Eve", "", "YELLOW")
+        val game = open()
+        assertNotNull(game.game)
+        assertEquals(mapOf(LudoColor.RED to "Maximili"), game.setup.names)
+    }
+}
+
+private class MemoryPreferences : SharedPreferences {
+    val values = mutableMapOf<String, Any?>()
+
+    override fun getAll() = values
+    override fun contains(key: String) = key in values
+    override fun getString(key: String, default: String?) = values[key] as String? ?: default
+
+    @Suppress("UNCHECKED_CAST")
+    override fun getStringSet(key: String, default: Set<String>?) = values[key] as Set<String>? ?: default
+    override fun getInt(key: String, default: Int) = values[key] as Int? ?: default
+    override fun getLong(key: String, default: Long) = values[key] as Long? ?: default
+    override fun getFloat(key: String, default: Float) = values[key] as Float? ?: default
+    override fun getBoolean(key: String, default: Boolean) = values[key] as Boolean? ?: default
+    override fun registerOnSharedPreferenceChangeListener(listener: SharedPreferences.OnSharedPreferenceChangeListener) = Unit
+    override fun unregisterOnSharedPreferenceChangeListener(listener: SharedPreferences.OnSharedPreferenceChangeListener) = Unit
+
+    override fun edit() = object : SharedPreferences.Editor {
+        private fun put(key: String, value: Any?) = apply { values[key] = value }
+        override fun putString(key: String, value: String?) = put(key, value)
+        override fun putStringSet(key: String, value: Set<String>?) = put(key, value)
+        override fun putInt(key: String, value: Int) = put(key, value)
+        override fun putLong(key: String, value: Long) = put(key, value)
+        override fun putFloat(key: String, value: Float) = put(key, value)
+        override fun putBoolean(key: String, value: Boolean) = put(key, value)
+        override fun remove(key: String) = apply { values -= key }
+        override fun clear() = apply { values.clear() }
+        override fun commit() = true
+        override fun apply() = Unit
+    }
+}

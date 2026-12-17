@@ -23,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -37,6 +38,9 @@ fun TopBar(title: String, onBack: () -> Unit) {
         Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f).padding(horizontal = 4.dp).semantics { heading() })
     }
 }
+
+/** A text a screen reader says as [spoken], where the screen shows by colour what the words leave out. */
+fun Modifier.spokenAs(spoken: String): Modifier = semantics { contentDescription = spoken }
 
 @Composable
 fun SectionTitle(text: String) {

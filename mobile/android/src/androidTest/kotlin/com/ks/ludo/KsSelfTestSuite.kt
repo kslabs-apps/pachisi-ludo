@@ -3,6 +3,7 @@ package com.ks.ludo
 import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
+import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.util.Log
@@ -19,7 +20,9 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.core.os.LocaleListCompat
 import androidx.test.core.app.ActivityScenario
@@ -64,6 +67,14 @@ class KsSelfTestSuite {
     private var scenario: ActivityScenario<MainActivity>? = null
     private val game get() = app.game
 
+    /**
+     * A person's own phone, not an emulator: its screen size, density and text size are never touched (the
+     * home screen could be rearranged), so `u3.sizes` does not run there, and what the run changes is put back.
+     */
+    private val ownPhone = Build.HARDWARE !in setOf("ranchu", "goldfish")
+    private var animatorScale = ""
+    private var stayOn = ""
+
     private fun log(line: String) {
         Log.i("KsSelfTest", line)
     }
@@ -83,6 +94,8 @@ class KsSelfTestSuite {
             result.step(id)
         }
         // The computer plays only while the app is in front: a screen that goes off in the middle of a run stops it.
+        animatorScale = shellText("settings get global animator_duration_scale").trim()
+        stayOn = shellText("settings get global stay_on_while_plugged_in").trim()
         shell("svc power stayon true")
         shell("input keyevent KEYCODE_WAKEUP")
         startedAt = SystemClock.uptimeMillis()
@@ -97,10 +110,11 @@ class KsSelfTestSuite {
             step("game.computer", ::computer)
             step("game.save-resume", ::saveResume)
             step("game.win-rematch", ::winRematch)
+            step("game.names", ::names)
             step("game.whole", ::wholeGame)
             step("u1.language", ::language)
             step("u2.theme", ::theme)
-            step("u3.sizes", ::sizes)
+            if (ownPhone) log("u3.sizes not run: a person's own phone") else step("u3.sizes", ::sizes)
             step("u4.upgrade", ::upgrade)
             result.pass(out)
         } catch (e: Throwable) {
@@ -151,10 +165,12 @@ class KsSelfTestSuite {
     @After
     fun putBack() {
         scenario?.close()
-        shell("wm size reset")
-        shell("wm density reset")
-        shell("settings put global animator_duration_scale 1")
-        shell("svc power stayon false")
+        if (!ownPhone) {
+            shell("wm size reset")
+            shell("wm density reset")
+        }
+        putAnimatorBack()
+        shell("settings put global stay_on_while_plugged_in ${stayOn.toIntOrNull() ?: 0}")
         instrumentation.runOnMainSync {
             AppCompatDelegate.setApplicationLocales(LocaleListCompat.getEmptyLocaleList())
             app.theme.set(ThemeMode.SYSTEM)
@@ -277,9 +293,86 @@ class KsSelfTestSuite {
         assertEquals(Mode.TWO, game.game?.rules?.mode)
     }
 
+    /** Own names: typed on the setup screen, then in play, after save and continue, and in the rematch. */
+    private fun names() {
+        // Counted with the phone's own data, which the unit tests do not have.
+        val family = "👨‍👩‍👧"
+        assertEquals(family.repeat(8), NameRule().clean(family.repeat(9)))
+        assertEquals("कि".repeat(8), NameRule().clean("कि".repeat(9)))
+
+        launch()
+        tap("mode-${Mode.FOUR.name}")
+        tap("seat-GREEN")
+        tap("seat-YELLOW")
+        tap("seat-BLUE")
+        type("RED", "Alexandria")
+        assertTrue("extra letters are left out", field("RED") == "Alexandr")
+        compose.onNodeWithTag("name-RED").performImeAction()
+        waitFor("the next name") { compose.onNodeWithTag("name-GREEN").fetchSemanticsNode().config.getOrNull(SemanticsProperties.Focused) == true }
+        type("GREEN", "प्रिया")
+        type("BLUE", "Ravi")
+        compose.onNodeWithTag("name-BLUE").performImeAction()
+        // The computer takes Blue's seat and gives it back: the name waited.
+        tap("seat-BLUE")
+        waitFor("no field for the computer") { !shown("name-BLUE") }
+        tap("seat-BLUE")
+        waitFor("the field again") { shown("name-BLUE") }
+        assertEquals("Ravi", field("BLUE"))
+        tap("seat-BLUE")
+        tap("start")
+        waitFor("the board") { shown("board") }
+
+        fun inPlay() {
+            assertPad("RED", "Alexandr", "Alexandr, Red")
+            assertPad("GREEN", "प्रिया", "प्रिया, Green")
+            assertPad("YELLOW", "Yellow", "Yellow")
+            assertPad("BLUE", "Blue", "Blue")
+            assertText(app.getString(R.string.game_roll, "Alexandr"))
+        }
+        inPlay()
+        prefs.edit().commit()
+        launch(keep = true)
+        assertText("Alexandr")
+        assertEquals(listOf("Alexandr", "प्रिया", ""), listOf("RED", "GREEN", "YELLOW").map(::field))
+        tap("resume")
+        waitFor("the board") { shown("board") }
+        inPlay()
+
+        // The same people near the end of a game; the names stay as they were saved.
+        val end = state(Mode.TWO, RED to listOf(57, 57, 57, 55), YELLOW to listOf(0, -1, -1, -1))
+        prefs.edit().putString(GameController.KEY_GAME, SavedGame.write(end)).commit()
+        launch(keep = true, dice = given(2))
+        tap("resume")
+        roll()
+        assertText(app.getString(R.string.over_winner, "Alexandr"))
+        compose.onNodeWithText(app.getString(R.string.over_again)).performClick()
+        waitFor("the rematch") { game.game?.phase == Phase.ROLL && settled() }
+        assertPad("RED", "Alexandr", "Alexandr, Red")
+        assertPad("YELLOW", "Yellow", "Yellow")
+    }
+
+    private fun type(color: String, text: String) {
+        val node = compose.onNodeWithTag("name-$color")
+        node.performScrollTo()
+        node.performTextInput(text)
+        compose.waitForIdle()
+    }
+
+    private fun field(color: String): String? =
+        compose.onNodeWithTag("name-$color").fetchSemanticsNode().config.getOrNull(SemanticsProperties.EditableText)?.text
+
+    /** A pad shows [name], and a screen reader hears [spoken]. */
+    private fun assertPad(color: String, name: String, spoken: String) {
+        val pad = compose.onNodeWithTag("pad-$color", useUnmergedTree = true).fetchSemanticsNode()
+        val nodes = generateSequence(listOf(pad)) { level -> level.flatMap { it.children }.ifEmpty { null } }.flatten().toList()
+        assertTrue("$color shows $name", nodes.any { n -> n.config.getOrNull(SemanticsProperties.Text)?.any { it.text == name } == true })
+        assertTrue("$color is said as $spoken", nodes.any { n -> n.config.getOrNull(SemanticsProperties.ContentDescription)?.any { it.startsWith("$spoken, ") } == true })
+    }
+
     /** A person (the test) against three computers, every roll and move on the screen, to the end. */
     private fun wholeGame() {
-        val random = Random(57)
+        // Rolls of a short game: 280 in all until the last place is known, where others need over 500.
+        val random = Random(1805)
         prefs.edit().clear().commit()
         launch(keep = true, dice = { random.nextInt(1, 7) })
         tap("out-4")
@@ -325,7 +418,7 @@ class KsSelfTestSuite {
         assertTrue("rolled $mine times", mine > 10)
         log("a whole game: $mine rolls by hand, places ${game.game?.places}")
         // The screens after it are looked at with the animations the owner has.
-        shell("settings put global animator_duration_scale 1")
+        putAnimatorBack()
     }
 
     /** U1: Hindi everywhere, nothing left in English, nothing cut off; then English again. */
@@ -360,8 +453,14 @@ class KsSelfTestSuite {
         }
     }
 
+    private fun putAnimatorBack() {
+        if (animatorScale.toFloatOrNull() == null) shell("settings delete global animator_duration_scale")
+        else shell("settings put global animator_duration_scale $animatorScale")
+    }
+
     /**
-     * U3: a small phone, a small phone on its side, a tablet both ways, and large text.
+     * U3: a small phone, a small phone on its side, a tablet both ways, and large text, also on the small phone;
+     * with the widest names.
      * At large text the settings fields' own labels reached out of the field.
      */
     // issue: LD-002
@@ -372,15 +471,21 @@ class KsSelfTestSuite {
             shell("wm size $size")
             shell("wm density $density")
             Thread.sleep(1_500)
-            everyScreen("$size ")
+            everyScreen("$size ", names = WIDE_NAMES)
         }
         shell("wm size reset")
         shell("wm density reset")
         shell("settings put system font_scale 1.5")
         try {
             Thread.sleep(1_500)
-            everyScreen("large text ")
+            everyScreen("large text ", names = WIDE_NAMES)
+            shell("wm size 720x1280")
+            shell("wm density 360")
+            Thread.sleep(1_500)
+            everyScreen("720x1280 with large text ", names = WIDE_NAMES)
         } finally {
+            shell("wm size reset")
+            shell("wm density reset")
             shell("settings put system font_scale 1.0")
         }
     }
@@ -394,6 +499,7 @@ class KsSelfTestSuite {
         assertEquals(text.trim(), SavedGame.write(state).trim())
         assertEquals(Mode.TEAMS, game.setup.rules.mode)
         assertEquals(setOf(GREEN, BLUE), game.setup.computers)
+        assertEquals("no names before there were any", emptyMap<LudoColor, String>(), game.setup.names)
         tap("resume")
         waitFor("the board") { shown("board") }
         prefs.edit().clear().putString("game", "pachisi-ludo 99\n???").putString("setup", "x").commit()
@@ -412,8 +518,9 @@ class KsSelfTestSuite {
     }
 
     /** Starts the app on [state], from the setup screen, with these rolls to come. */
-    private fun open(state: GameState, vararg rolls: Int) {
-        prefs.edit().clear().putString(GameController.KEY_GAME, SavedGame.write(state)).commit()
+    private fun open(state: GameState, vararg rolls: Int, names: Set<String> = emptySet()) {
+        val text = SavedGame.write(state)
+        prefs.edit().clear().putString(GameController.KEY_GAME, text).putString("setup", text).putStringSet("names", names).commit()
         launch(keep = true, dice = given(*rolls))
         tap("resume")
         waitFor("the board") { shown("board") }
@@ -486,15 +593,16 @@ class KsSelfTestSuite {
     private fun assertText(text: String) = waitFor(text) { compose.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty() }
 
     /** Setup with a game to continue, the board with a choice to make, the result and the settings: checks each. */
-    private fun everyScreen(where: String, check: (List<String>) -> Unit = {}) {
+    private fun everyScreen(where: String, names: Set<String> = emptySet(), check: (List<String>) -> Unit = {}) {
         val choice = state(Mode.TEAMS, RED to listOf(3, 20, -1, 53), GREEN to listOf(57, 30, 30, -1), BLUE to listOf(57, 57, 2, 8)).copy(phase = Phase.MOVE, die = 2)
-        prefs.edit().clear().putString(GameController.KEY_GAME, SavedGame.write(choice)).putString("setup", SavedGame.write(choice)).commit()
+        prefs.edit().clear().putString(GameController.KEY_GAME, SavedGame.write(choice)).putString("setup", SavedGame.write(choice))
+            .putStringSet("computers", setOf("BLUE")).putStringSet("names", names).commit()
         launch(keep = true)
         audit(where + "setup", check)
         tap("resume")
         waitFor("the choice") { shown("token-0") }
         audit(where + "game", check)
-        open(state(Mode.TWO, RED to listOf(57, 57, 57, 56), YELLOW to listOf(0, -1, -1, -1)), 1)
+        open(state(Mode.TWO, RED to listOf(57, 57, 57, 56), YELLOW to listOf(0, -1, -1, -1)), 1, names = names)
         roll()
         waitFor("the result") { compose.onAllNodes(isRoot()).fetchSemanticsNodes().size > 1 }
         audit(where + "result", check)
@@ -553,11 +661,14 @@ class KsSelfTestSuite {
         val GREEN = LudoColor.GREEN
         val YELLOW = LudoColor.YELLOW
         val BLUE = LudoColor.BLUE
+
+        /** Eight of the widest letters, and eight emoji. */
+        val WIDE_NAMES = setOf("RED=WWWWWWWW", "GREEN=MMMMMMMM", "YELLOW=" + "😀".repeat(8), "BLUE=Priyanka")
         const val WAIT_MILLIS = 15_000L
         const val WHOLE_GAME_MILLIS = 120_000L
         const val STALL_MILLIS = 10_000L
 
-        /** All 14 steps; `am instrument` is given 240 s (the suite's rule), the rest is for the result line. */
+        /** All 15 steps; `am instrument` is given 240 s (the suite's rule), the rest is for the result line. */
         const val SUITE_MILLIS = 225_000L
     }
 }

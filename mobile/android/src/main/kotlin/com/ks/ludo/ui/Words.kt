@@ -24,6 +24,15 @@ fun colorName(color: LudoColor): String = stringResource(
     },
 )
 
+/** A player by the name they gave, else by their colour. */
+@Composable
+fun playerName(color: LudoColor, names: Map<LudoColor, String>): String = names[color] ?: colorName(color)
+
+/** The same for a screen reader, which does not see whose colour it is: "Amit, Red". */
+@Composable
+fun spokenName(color: LudoColor, names: Map<LudoColor, String>): String =
+    names[color]?.let { stringResource(R.string.player_spoken, it, colorName(color)) } ?: colorName(color)
+
 @Composable
 fun modeName(mode: Mode): String = stringResource(
     when (mode) {
@@ -41,19 +50,19 @@ fun seatName(mode: Mode, color: LudoColor, kind: PlayerKind): String {
     return if (mode == Mode.TEAMS) stringResource(R.string.seat_team_line, (color.ordinal % 2 + 1).toString(), name) else name
 }
 
-/** What the last roll or move did. */
+/** What the last roll or move did; [name] is how to call a player. */
 @Composable
-fun eventText(step: Step): String {
-    val player = colorName(step.player)
+fun eventText(step: Step, name: @Composable (LudoColor) -> String): String {
+    val player = name(step.player)
     val die = step.die.toString()
     val move = step.move
     return when {
         move != null && move.captured.isNotEmpty() -> {
-            val others = move.captured.map { colorName(it.color) }
+            val others = move.captured.map { name(it.color) }
             stringResource(R.string.event_captured, player, others.joinToString(", "))
         }
-        move != null && move.reachedHome -> stringResource(R.string.event_home, colorName(move.color))
-        move != null && move.path.first() == Position.YARD -> stringResource(R.string.event_out, colorName(move.color))
+        move != null && move.reachedHome -> stringResource(R.string.event_home, name(move.color))
+        move != null && move.path.first() == Position.YARD -> stringResource(R.string.event_out, name(move.color))
         move != null -> stringResource(R.string.event_moved, player, die)
         step.outcome == Outcome.THREE_SIXES -> stringResource(R.string.event_three_sixes, player)
         step.outcome == Outcome.NO_MOVE -> stringResource(R.string.event_no_move, player, die)
@@ -62,11 +71,11 @@ fun eventText(step: Step): String {
     }
 }
 
-/** Who has to do what now. */
+/** Who has to do what now; [name] is how to call a player. */
 @Composable
-fun promptText(state: GameState): String {
-    val player = colorName(state.turn)
-    val partner = state.movingColor.takeIf { it != state.turn }?.let { colorName(it) }
+fun promptText(state: GameState, name: @Composable (LudoColor) -> String): String {
+    val player = name(state.turn)
+    val partner = state.movingColor.takeIf { it != state.turn }?.let { name(it) }
     val die = state.die.toString()
     return when {
         state.phase == Phase.OVER -> stringResource(R.string.game_over)
