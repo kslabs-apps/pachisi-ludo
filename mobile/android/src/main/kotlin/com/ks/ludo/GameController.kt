@@ -20,6 +20,8 @@ import com.ks.ludo.engine.Step
 data class Setup(
     val rules: Rules = Rules(),
     val computers: Set<LudoColor> = setOf(LudoColor.GREEN, LudoColor.YELLOW, LudoColor.BLUE),
+    /** The names people gave, as [NameRule.clean] leaves them; also of seats the computer has now, for later. */
+    val names: Map<LudoColor, String> = emptyMap(),
 )
 
 /** One roll or move to show: what changed, and the board before it. */
@@ -45,11 +47,19 @@ class GameController(private val prefs: SharedPreferences, private val dice: Dic
     /** A game that can be continued. */
     val inProgress: GameState? get() = game?.takeIf { it.phase != Phase.OVER }
 
+    /** What the setup screen starts from: the last game's, or what was chosen before a look at the settings. */
     var setup: Setup = readSetup()
-        private set
+
+    /** The names given for the game on the table. */
+    private var names: Map<LudoColor, String> = setup.names
+
+    /** The names of the people who play [state]; a colour without one goes by its colour. */
+    fun names(state: GameState): Map<LudoColor, String> =
+        names.filterKeys { color -> state.players.any { it.color == color && it.kind == PlayerKind.HUMAN } }
 
     fun start(setup: Setup) {
         this.setup = setup
+        names = setup.names
         shown = null
         settled = lastId
         val state = Ludo.newGame(setup.rules, setup.computers)
@@ -57,14 +67,15 @@ class GameController(private val prefs: SharedPreferences, private val dice: Dic
         prefs.edit {
             putString(KEY_SETUP, SavedGame.write(state))
             putStringSet(KEY_COMPUTERS, setup.computers.map { it.name }.toSet())
+            putStringSet(KEY_NAMES, setup.names.map { (color, name) -> "${color.name}=$name" }.toSet())
             putString(KEY_GAME, SavedGame.write(state))
         }
     }
 
-    /** The same seats and rules again. */
+    /** The same seats, names and rules again. */
     fun again() {
         val last = game ?: return
-        start(Setup(last.rules, setup.computers - last.rules.mode.colors.toSet() + last.players.filter { it.kind == PlayerKind.COMPUTER }.map { it.color }))
+        start(Setup(last.rules, setup.computers - last.rules.mode.colors.toSet() + last.players.filter { it.kind == PlayerKind.COMPUTER }.map { it.color }, names))
     }
 
     /** Takes a finished game off the table. */
@@ -98,7 +109,13 @@ class GameController(private val prefs: SharedPreferences, private val dice: Dic
         val rules = SavedGame.read(prefs.getString(KEY_SETUP, null))?.rules ?: return default
         val computers = prefs.getStringSet(KEY_COMPUTERS, null)
             ?.mapNotNull { name -> LudoColor.entries.find { it.name == name } }?.toSet()
-        return Setup(rules, computers ?: default.computers)
+        return Setup(rules, computers ?: default.computers, readNames())
+    }
+
+    /** A save from before there were names has none. */
+    private fun readNames(): Map<LudoColor, String> {
+        val saved = prefs.getStringSet(KEY_NAMES, null).orEmpty().associate { it.substringBefore('=') to it.substringAfter('=', "") }
+        return LudoColor.entries.associateWith { NameRule().clean(saved[it.name].orEmpty()) }.filterValues { it.isNotEmpty() }
     }
 
     companion object {
@@ -106,5 +123,6 @@ class GameController(private val prefs: SharedPreferences, private val dice: Dic
         const val KEY_GAME = "game"
         private const val KEY_SETUP = "setup"
         private const val KEY_COMPUTERS = "computers"
+        private const val KEY_NAMES = "names"
     }
 }

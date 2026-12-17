@@ -7,6 +7,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -20,6 +21,7 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -38,6 +40,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -47,7 +50,9 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
@@ -109,11 +114,16 @@ fun GameScreen(controller: GameController, state: GameState, onBack: () -> Unit)
     // The die stays with the one who rolled until the roll has been seen.
     val roller = if (!settled && step != null) step.player else state.turn.takeIf { state.phase != Phase.OVER }
 
+    val names = controller.names(state)
+    val called = @Composable { color: LudoColor -> playerName(color, names) }
+    val spoken = @Composable { color: LudoColor -> spokenName(color, names) }
     val pad = @Composable { color: LudoColor, modifier: Modifier ->
         if (color in state.rules.mode.colors) {
             PlayerPad(
                 state = board,
                 color = color,
+                name = called(color),
+                spoken = spoken(color),
                 active = color == roller,
                 die = if (settled) state.die.takeIf { state.phase == Phase.MOVE } else step?.die,
                 rolling = if (!settled && step?.move == null) progress::value else null,
@@ -126,9 +136,18 @@ fun GameScreen(controller: GameController, state: GameState, onBack: () -> Unit)
     }
     val status = @Composable { modifier: Modifier ->
         Column(modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }, horizontalAlignment = Alignment.CenterHorizontally) {
-            val event = if (settled && step != null) eventText(step) else ""
-            Text(event, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, minLines = 1)
-            Text(promptText(if (settled) state else board), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center, modifier = Modifier.testTag("prompt"))
+            val done = step.takeIf { settled }
+            val now = if (settled) state else board
+            Text(
+                done?.let { eventText(it, called) }.orEmpty(),
+                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, minLines = 1,
+                modifier = done?.let { Modifier.spokenAs(eventText(it, spoken)) } ?: Modifier,
+            )
+            Text(
+                promptText(now, called),
+                style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center,
+                modifier = Modifier.testTag("prompt").spokenAs(promptText(now, spoken)),
+            )
         }
     }
     val tokens = board.player(board.movingColor).tokens
@@ -167,7 +186,7 @@ fun GameScreen(controller: GameController, state: GameState, onBack: () -> Unit)
                         }
                     }
                 } else {
-                    val side = minOf(room, maxOf(height - 260.dp, 240.dp), 720.dp)
+                    val side = minOf(room, maxOf(height - 272.dp, 216.dp), 720.dp)
                     Column(
                         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).heightIn(min = height),
                         verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
@@ -183,13 +202,13 @@ fun GameScreen(controller: GameController, state: GameState, onBack: () -> Unit)
                             pad(LudoColor.BLUE, Modifier.weight(1f))
                             pad(LudoColor.YELLOW, Modifier.weight(1f))
                         }
-                        status(Modifier.fillMaxWidth().padding(top = 12.dp))
+                        status(Modifier.fillMaxWidth())
                     }
                 }
             }
         }
     }
-    if (state.phase == Phase.OVER && settled) OverDialog(state, onAgain = controller::again, onNew = onBack)
+    if (state.phase == Phase.OVER && settled) OverDialog(state, names, onAgain = controller::again, onNew = onBack)
 }
 
 /** A player's corner of the table: who sits there, how many tokens are home, and the die on their turn. */
@@ -197,6 +216,8 @@ fun GameScreen(controller: GameController, state: GameState, onBack: () -> Unit)
 private fun PlayerPad(
     state: GameState,
     color: LudoColor,
+    name: String,
+    spoken: String,
     active: Boolean,
     die: Int?,
     rolling: (() -> Float)?,
@@ -206,39 +227,45 @@ private fun PlayerPad(
     val player = state.player(color)
     val scheme = MaterialTheme.colorScheme
     val colors = LocalBoardColors.current
-    val name = colorName(color)
     val seat = seatName(state.rules.mode, color, player.kind)
     val description = stringResource(
-        R.string.pad_describe, name, seat,
+        R.string.pad_describe, spoken, seat,
         player.tokens.count { it == Position.YARD }.toString(), player.homeCount.toString(),
     )
-    val dieText = if (onRoll != null) stringResource(R.string.die_roll, name) else die?.let { stringResource(R.string.die_shows, it.toString()) }
+    val dieText = if (onRoll != null) stringResource(R.string.die_roll, spoken) else die?.let { stringResource(R.string.die_shows, it.toString()) }
     Surface(
         modifier = modifier.testTag("pad-${color.name}"),
         shape = MaterialTheme.shapes.medium,
         color = if (active) scheme.surfaceContainerHighest else scheme.surface,
         border = if (active) BorderStroke(2.dp, colors[color].fill) else BorderStroke(1.dp, scheme.outlineVariant),
     ) {
-        Row(
+        Box(
             Modifier
                 .then(if (onRoll != null) Modifier.clickable(role = Role.Button, onClick = onRoll).testTag("roll") else Modifier)
-                .heightIn(min = 68.dp)
                 .padding(8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Column(Modifier.weight(1f).semantics(mergeDescendants = true) { contentDescription = description }) {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { contentDescription = description }) {
+                // The name has the whole width, also over the die; a wide one gets smaller, not shorter.
+                val style = MaterialTheme.typography.titleSmall
+                val line = with(LocalDensity.current) { style.lineHeight.toDp() }
+                Row(Modifier.heightIn(min = line), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                     TokenBadge(color, Modifier.size(20.dp))
-                    Text(name, style = MaterialTheme.typography.titleSmall)
+                    Text(
+                        name,
+                        style = style,
+                        autoSize = TextAutoSize.StepBased(minFontSize = 6.sp, maxFontSize = style.fontSize, stepSize = 0.5.sp),
+                        maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
+                    )
                 }
-                Text(seat, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
-                // One mark for each token, filled when it is home.
-                Canvas(Modifier.padding(top = 4.dp).size(width = 52.dp, height = 8.dp)) {
-                    for (i in 0 until Board.TOKENS) {
-                        val at = Offset(size.height / 2 + i * 14.dp.toPx(), size.height / 2)
-                        drawDiamond(at, size.height / 2, if (i < player.homeCount) scheme.onSurface else scheme.outline)
-                        if (i >= player.homeCount) drawDiamond(at, size.height / 2 - 1.5.dp.toPx(), if (active) scheme.surfaceContainerHighest else scheme.surface)
+                Column(Modifier.heightIn(min = DIE).padding(end = if (active) DIE + 8.dp else 0.dp), verticalArrangement = Arrangement.Center) {
+                    Text(seat, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+                    // One mark for each token, filled when it is home.
+                    Canvas(Modifier.padding(top = 4.dp).size(width = 52.dp, height = 8.dp)) {
+                        for (i in 0 until Board.TOKENS) {
+                            val at = Offset(size.height / 2 + i * 14.dp.toPx(), size.height / 2)
+                            drawDiamond(at, size.height / 2, if (i < player.homeCount) scheme.onSurface else scheme.outline)
+                            if (i >= player.homeCount) drawDiamond(at, size.height / 2 - 1.5.dp.toPx(), if (active) scheme.surfaceContainerHighest else scheme.surface)
+                        }
                     }
                 }
             }
@@ -247,7 +274,10 @@ private fun PlayerPad(
                 // The faces that go by while the die rolls; the last one is the roll.
                 val face = if (die == null) 5 else if (turn < 0.85f) (die + (turn * 7).toInt()) % 6 + 1 else die
                 val ready = onRoll != null
-                Canvas(Modifier.size(44.dp).rotate(if (rolling == null) 0f else turn * 360f).semantics { dieText?.let { contentDescription = it } }) {
+                Canvas(
+                    Modifier.align(Alignment.BottomEnd).size(DIE).rotate(if (rolling == null) 0f else turn * 360f)
+                        .semantics { dieText?.let { contentDescription = it } },
+                ) {
                     drawDie(
                         pips = face,
                         face = if (ready) scheme.primary else colors.thread,
@@ -260,19 +290,24 @@ private fun PlayerPad(
     }
 }
 
+private val DIE = 44.dp
+
 /** A thrown die is ivory with dark dots in both themes. */
 private val LightInk = Color(0xFF1F1B16)
 
 @Composable
-private fun OverDialog(state: GameState, onAgain: () -> Unit, onNew: () -> Unit) {
+private fun OverDialog(state: GameState, names: Map<LudoColor, String>, onAgain: () -> Unit, onNew: () -> Unit) {
     val winners = state.winners
     AlertDialog(
         onDismissRequest = onNew,
         title = {
-            val names = winners.map { colorName(it) }
+            val won = @Composable { who: List<String> ->
+                if (who.size == 2) stringResource(R.string.over_team, who[0], who[1]) else stringResource(R.string.over_winner, who.first())
+            }
             Text(
-                if (names.size == 2) stringResource(R.string.over_team, names[0], names[1]) else stringResource(R.string.over_winner, names.first()),
-                modifier = Modifier.semantics { heading() },
+                won(winners.map { playerName(it, names) }),
+                style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.spokenAs(won(winners.map { spokenName(it, names) })).semantics { heading() },
             )
         },
         text = {
@@ -281,10 +316,13 @@ private fun OverDialog(state: GameState, onAgain: () -> Unit, onNew: () -> Unit)
                 rows.forEachIndexed { index, color ->
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         TokenBadge(color, Modifier.size(28.dp))
-                        val name = colorName(color)
+                        val place = @Composable { name: String ->
+                            if (winners.size == 2) name else stringResource(R.string.over_place, (index + 1).toString(), name)
+                        }
                         Text(
-                            if (winners.size == 2) name else stringResource(R.string.over_place, (index + 1).toString(), name),
+                            place(playerName(color, names)),
                             style = MaterialTheme.typography.bodyLarge,
+                            modifier = Modifier.spokenAs(place(spokenName(color, names))),
                         )
                     }
                 }

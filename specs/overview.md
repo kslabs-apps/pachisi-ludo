@@ -25,11 +25,11 @@ Rolls come from Android's `SecureRandom`, evenly from 1 to 6, for people and the
 
 Every roll and every move is saved at once in the app's private settings (`SharedPreferences`), as the text of `SavedGame`: a first line with the format's version, then `key=value` lines. Closing the app in the middle of a turn keeps the roll that is on the table. A finished game is removed. Text that is damaged, from a newer format or not a possible game is ignored, and the app starts without a game. A change to the format needs a new version number, reading of the old one, and keeps the version 1 sample in the tests.
 
-The seats and rules of the last game are the starting point of the next setup.
+The seats, names and rules of the last game are the starting point of the next setup. Names are kept beside the game (the key `names`, one `COLOUR=name` for each), not in its text: the rules know only colours, the format stays version 1, and a save from before there were names opens as it was.
 
 ## Version 1
 
-- 2, 3 or 4 players, or two teams of two; every seat a person or the computer.
+- 2, 3 or 4 players, or two teams of two; every seat a person, with a name of their own if they like, or the computer.
 - Starting tokens: 1 out (the normal start), classic with none, 2, or all 4.
 - House rules: three sixes end the turn, capture before going home, play on for the partner, play the only move.
 - Continue after closing, play again with the same seats, places for everyone.
