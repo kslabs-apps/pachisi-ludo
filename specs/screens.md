@@ -28,14 +28,15 @@ A card to continue the game in progress, when there is one. Then players, seats 
 - In a window wider than high the pads stand left and right of the board.
 - A token walks its squares; a captured one goes back when the other arrives. With Android's animations switched off it all happens at once.
 - The computer plays only while the app is in front. Back returns to setup; the game is saved.
+- **Sound and effects** (`sound/`, `ui/Celebration.kt`): a die rattle on each roll, a soft step on each square, a rising note when a token comes out and a bell on a star; a **snake's hiss** whenever a token cuts another (the person's or the computer's); a chime and a short burst of sparks on the home triangle when a token reaches home. The speaker button in the top bar turns sound on and off, the same setting as in Settings. Sound plays as game sound: the media volume sets it, and the phone on silent or vibrate plays none. The events come from the step the rules made (`GameEvents` in `:shared`), so the rules are untouched; the effects run beside the game and never delay a turn.
 
 ## Result
 
-The winner or winning team, everyone's place, **Play again** (same seats and rules) and **New game**.
+The winner or winning team, everyone's place, **Play again** (same seats and rules) and **New game**. It opens with a fanfare, confetti in the winners' colours and gold falling once over the screen (under 4 s), a gold trophy with a glow in the winner's colour, the winners' rows tinted in their colour, and **You won!** when the one person at the table won.
 
 ## Settings
 
-Language and theme (drop-downs, each with its label above the field), the version and the privacy note.
+Language, theme and sound (drop-downs, each with its label above the field), the version and the privacy note. A DEV build also has two demo games that start where a capture, a token home and the win come within a few rolls (`Demo.kt`); the released app has none.
 
 ## Artwork
 

@@ -61,5 +61,11 @@
   "over.team": "{first} और {second} ने गेम जीता",
   "over.place": "{place}. {color}",
   "over.again": "फिर से खेलें",
-  "over.setup": "नया गेम"
+  "over.setup": "नया गेम",
+  "settings.sound": "आवाज़",
+  "sound.on": "चालू",
+  "sound.off": "बंद",
+  "over.you": "आप जीत गए!",
+  "dev.endgame": "DEV: खेल के आखिर से शुरू करें",
+  "dev.captures": "DEV: गोटी काटने का अभ्यास"
 }

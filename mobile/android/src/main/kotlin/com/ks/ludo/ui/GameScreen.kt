@@ -5,11 +5,14 @@ import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -20,10 +23,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -34,12 +37,14 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -53,6 +58,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
@@ -60,6 +67,8 @@ import com.ks.ludo.GameController
 import com.ks.ludo.R
 import com.ks.ludo.engine.Board
 import com.ks.ludo.engine.Computer
+import com.ks.ludo.engine.GameEvent
+import com.ks.ludo.engine.GameEvents
 import com.ks.ludo.engine.GameState
 import com.ks.ludo.engine.Ludo
 import com.ks.ludo.engine.LudoColor
@@ -67,29 +76,65 @@ import com.ks.ludo.engine.Outcome
 import com.ks.ludo.engine.Phase
 import com.ks.ludo.engine.PlayerKind
 import com.ks.ludo.engine.Position
+import com.ks.ludo.sound.Sound
+import com.ks.ludo.sound.SoundPlayer
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 private const val ROLL_MILLIS = 420
 private const val STEP_MILLIS = 110
 private const val READ_MILLIS = 700L
 private const val THINK_MILLIS = 350L
+private const val BURST_MILLIS = 650
+private const val CELEBRATION_MILLIS = 3600
 
 @Composable
-fun GameScreen(controller: GameController, state: GameState, onBack: () -> Unit) {
+fun GameScreen(controller: GameController, state: GameState, sound: SoundPlayer, onBack: () -> Unit) {
     val shown = controller.shown
     val step = shown?.step
     var settled by remember(shown?.id) { mutableStateOf(shown == null || shown.id <= controller.settled) }
     val progress = remember(shown?.id) { Animatable(if (settled) 1f else 0f) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val scope = rememberCoroutineScope()
+    // A token home: sparks on its home triangle, played beside the game, never holding it up.
+    var burst by remember { mutableStateOf<LudoColor?>(null) }
+    val burstProgress = remember { Animatable(1f) }
 
     // Shows the last roll or move, then plays for the computer. Stops while the app is in the background.
     LaunchedEffect(shown?.id, state) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             if (!settled && step != null && shown != null) {
-                val millis = step.move?.let { (it.path.size - 1) * STEP_MILLIS } ?: ROLL_MILLIS
-                progress.animateTo(1f, tween(millis, easing = LinearEasing))
+                val move = step.move
+                val millis = move?.let { (it.path.size - 1) * STEP_MILLIS } ?: ROLL_MILLIS
+                val events = GameEvents.of(shown.before, step)
+                if (move == null) sound.play(Sound.ROLL)
+                if (events.any { it is GameEvent.Entered }) sound.play(Sound.ENTER)
+                // A soft step each time the token lands on a square on its way.
+                var landed = 0
+                progress.animateTo(1f, tween(millis, easing = LinearEasing)) {
+                    if (move != null && move.path.first() != Position.YARD) {
+                        val now = (value * (move.path.size - 1) + 0.001f).toInt()
+                        if (now > landed) {
+                            landed = now
+                            sound.play(Sound.HOP)
+                        }
+                    }
+                }
                 controller.settled = shown.id
                 settled = true
+                when {
+                    events.any { it is GameEvent.Won } -> sound.play(Sound.WIN)
+                    events.any { it is GameEvent.Capture } -> sound.play(Sound.HISS)
+                    events.any { it is GameEvent.Home } -> sound.play(Sound.HOME)
+                    events.any { it is GameEvent.Safe } -> sound.play(Sound.SAFE)
+                }
+                events.filterIsInstance<GameEvent.Home>().firstOrNull()?.takeIf { step.outcome != Outcome.OVER }?.let { home ->
+                    burst = home.color
+                    scope.launch {
+                        burstProgress.snapTo(0f)
+                        burstProgress.animateTo(1f, tween(BURST_MILLIS, easing = LinearEasing))
+                    }
+                }
                 if (step.move == null && step.outcome != Outcome.CHOOSE) delay(READ_MILLIS)
             }
             val computer = state.player(state.turn).kind == PlayerKind.COMPUTER
@@ -161,13 +206,17 @@ fun GameScreen(controller: GameController, state: GameState, onBack: () -> Unit)
             choices = choices,
             describe = { if (tokens[it] == Position.YARD) inYard else onWay[it] },
             onChoose = controller::move,
+            burst = burst,
+            burstProgress = burstProgress::value,
             modifier = modifier.testTag("board"),
         )
     }
 
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(Modifier.safeDrawingPadding()) {
-            TopBar(modeName(state.rules.mode), onBack)
+            TopBar(modeName(state.rules.mode), onBack) {
+                SoundToggle(sound.on, stringResource(R.string.settings_sound), sound::set)
+            }
             BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 12.dp)) {
                 val (room, height) = maxWidth to maxHeight
                 if (room > height) {
@@ -295,40 +344,84 @@ private val DIE = 44.dp
 /** A thrown die is ivory with dark dots in both themes. */
 private val LightInk = Color(0xFF1F1B16)
 
+/**
+ * The result, over a celebration: confetti in the winners' colours, a trophy and, when the one person at the
+ * table won, "You won!". One animation of [CELEBRATION_MILLIS] that only the drawing reads.
+ */
 @Composable
 private fun OverDialog(state: GameState, names: Map<LudoColor, String>, onAgain: () -> Unit, onNew: () -> Unit) {
     val winners = state.winners
-    AlertDialog(
-        onDismissRequest = onNew,
-        title = {
-            val won = @Composable { who: List<String> ->
-                if (who.size == 2) stringResource(R.string.over_team, who[0], who[1]) else stringResource(R.string.over_winner, who.first())
-            }
-            Text(
-                won(winners.map { playerName(it, names) }),
-                style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.spokenAs(won(winners.map { spokenName(it, names) })).semantics { heading() },
-            )
-        },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                val rows = if (winners.size == 2) winners else state.places
-                rows.forEachIndexed { index, color ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        TokenBadge(color, Modifier.size(28.dp))
-                        val place = @Composable { name: String ->
-                            if (winners.size == 2) name else stringResource(R.string.over_place, (index + 1).toString(), name)
-                        }
+    val colors = LocalBoardColors.current
+    val scheme = MaterialTheme.colorScheme
+    val people = state.players.filter { it.kind == PlayerKind.HUMAN }
+    val you = people.size == 1 && people.first().color in winners
+    val party = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { party.animateTo(1f, tween(CELEBRATION_MILLIS, easing = LinearEasing)) }
+    Dialog(onDismissRequest = onNew, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        // A tap beside the card closes it, as before.
+        Box(
+            Modifier.fillMaxSize().safeDrawingPadding().pointerInput(Unit) { detectTapGestures { onNew() } },
+            contentAlignment = Alignment.Center,
+        ) {
+            Confetti(winners.map { colors[it].fill }, party::value, from = Offset(0.5f, 0.3f), modifier = Modifier.fillMaxSize())
+            Surface(
+                modifier = Modifier.padding(16.dp).widthIn(min = 280.dp, max = 560.dp).pointerInput(Unit) { detectTapGestures { } },
+                shape = MaterialTheme.shapes.extraLarge,
+                color = scheme.surfaceContainerHigh,
+                border = BorderStroke(2.dp, Gold),
+            ) {
+                Column(
+                    Modifier.verticalScroll(rememberScrollState()).padding(24.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Trophy(colors[winners.first()].fill, party::value, Modifier.size(72.dp).align(Alignment.CenterHorizontally))
+                    if (you) {
                         Text(
-                            place(playerName(color, names)),
-                            style = MaterialTheme.typography.bodyLarge,
-                            modifier = Modifier.spokenAs(place(spokenName(color, names))),
+                            stringResource(R.string.over_you),
+                            style = MaterialTheme.typography.headlineSmall, color = scheme.primary,
+                            textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
                         )
+                    }
+                    val won = @Composable { who: List<String> ->
+                        if (who.size == 2) stringResource(R.string.over_team, who[0], who[1]) else stringResource(R.string.over_winner, who.first())
+                    }
+                    Text(
+                        won(winners.map { playerName(it, names) }),
+                        style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth().spokenAs(won(winners.map { spokenName(it, names) })).semantics { heading() },
+                    )
+                    val rows = if (winners.size == 2) winners else state.places
+                    rows.forEachIndexed { index, color ->
+                        val first = color in winners
+                        Row(
+                            Modifier.fillMaxWidth().then(
+                                if (first) Modifier.background(colors[color].fill.copy(alpha = 0.16f), MaterialTheme.shapes.small) else Modifier,
+                            ).padding(vertical = 4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Spacer(Modifier.width(0.dp))
+                            TokenBadge(color, Modifier.size(28.dp))
+                            val place = @Composable { name: String ->
+                                if (winners.size == 2) name else stringResource(R.string.over_place, (index + 1).toString(), name)
+                            }
+                            Text(
+                                place(playerName(color, names)),
+                                style = MaterialTheme.typography.bodyLarge,
+                                modifier = Modifier.spokenAs(place(spokenName(color, names))),
+                            )
+                        }
+                    }
+                    // Side by side when they fit, else one under the other (large text on a small phone).
+                    FlowRow(
+                        Modifier.fillMaxWidth().padding(top = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        TextButton(onClick = onNew) { Text(stringResource(R.string.over_setup)) }
+                        Button(onClick = onAgain, shape = MaterialTheme.shapes.small) { Text(stringResource(R.string.over_again)) }
                     }
                 }
             }
-        },
-        confirmButton = { Button(onClick = onAgain, shape = MaterialTheme.shapes.small) { Text(stringResource(R.string.over_again)) } },
-        dismissButton = { TextButton(onClick = onNew) { Text(stringResource(R.string.over_setup)) } },
-    )
+        }
+    }
 }

@@ -134,6 +134,8 @@ fun BoardView(
     describe: (Int) -> String,
     onChoose: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    burst: LudoColor? = null,
+    burstProgress: () -> Float = { 1f },
 ) {
     val colors = LocalBoardColors.current
     val accent = MaterialTheme.colorScheme.primary
@@ -173,6 +175,10 @@ fun BoardView(
                 drawToken(who.first, spot.at * unit, unit * 0.46f * spot.scale, colors)
             }
             if (move != null) drawToken(move.color, onTheWay(move, moveProgress()) * unit, unit * 0.52f, colors)
+        }
+        if (burst != null) Canvas(Modifier.fillMaxSize()) {
+            val unit = size.width / Board.SIZE
+            drawSparkBurst(homeTriangleCenter(burst) * unit, unit, burstProgress(), colors[burst].fill)
         }
         for (token in choices) key(token) {
             TokenButton(places.getValue(mover to token).at, cell, describe(token), Modifier.testTag("token-$token")) { choose(token) }

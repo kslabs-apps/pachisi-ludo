@@ -56,7 +56,5 @@ jobs:
       test-tasks: ":shared:test :mobile:android:testDebugUnitTest"
       ci-workflow: "ci.yml"
       ci-tested: "android"
-      # The DEV build of the same commit must pass its self-test on an emulator first (D61).
-      self-test: "android"
-      self-test-android-tasks: ":mobile:android:connectedDebugAndroidTest"
+      # No self-test here: it runs on real devices before the tag (owner, 2026-12-17; specs/testing.md).
     secrets: inherit

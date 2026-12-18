@@ -2,11 +2,12 @@
 
 - Initialized 2026-12-16 via `new-app.mjs` (`kotlin`, platforms: `android`).
 - 2026-12-16: version 1 written: rules engine, all screens, English and Hindi, saved game, device self-test.
+- 2026-12-18: sound (made in code) and celebrations: hiss on captures, sparks and a chime for a token home, fanfare and confetti for the win, sound on/off; branch `feat/sound-and-celebrations`, proposed as 1.1.0.
 - 2026-12-17: people can use their own names ([Screens](screens.md), "Names"), on the branch `feat/player-names`.
 
 ## What works
 
-- ks-utility is pinned to `v0.32.0` (`c0870a7`); the workflows are `ci.yml`, `ks-utility-bump.yml` and `release.yml` as in `ks-zipextractor` (self-test on, no macOS job because the app is Android only). `suite-check` is clean.
+- ks-utility is pinned to `v0.32.0` (`c0870a7`); the workflows are `ci.yml`, `ks-utility-bump.yml` and `release.yml` as in `ks-zipextractor` (no self-test on GitHub since 2026-12-18, no macOS job because the app is Android only). `suite-check` is clean.
 - `./gradlew check` passes (37 tests of the rules, 16 of the app, lint, language files, no-permission check), and so do `assembleDebug`, `assembleDebugAndroidTest` and the minified DEV build (`assembleRelease -PksVariant=dev`).
 - The device self-test passes all 15 steps on the headless `ks-phone-36` in about 125 s, twice that on a busy Mac (the whole game is 45 s of it; its rolls are those of a short game); `run-selftest.mjs` accepts its result line. `TextCutOffTest` (3 tests) passes.
 - The minified DEV build, signed with a throwaway key, started on the emulator, played 8 turns, was stopped by force in a game, and "Continue game" brought back the same board; no crash in the log.

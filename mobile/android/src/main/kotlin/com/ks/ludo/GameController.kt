@@ -57,12 +57,13 @@ class GameController(private val prefs: SharedPreferences, private val dice: Dic
     fun names(state: GameState): Map<LudoColor, String> =
         names.filterKeys { color -> state.players.any { it.color == color && it.kind == PlayerKind.HUMAN } }
 
-    fun start(setup: Setup) {
+    /** Starts [setup]'s game; [from] a given position instead of the first one (DEV demos, [Demo]). */
+    fun start(setup: Setup, from: GameState? = null) {
         this.setup = setup
         names = setup.names
         shown = null
         settled = lastId
-        val state = Ludo.newGame(setup.rules, setup.computers)
+        val state = from ?: Ludo.newGame(setup.rules, setup.computers)
         game = state
         prefs.edit {
             putString(KEY_SETUP, SavedGame.write(state))
