@@ -1,5 +1,6 @@
 package com.ks.ludo
 
+import android.media.AudioManager
 import android.os.Bundle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -22,6 +23,8 @@ class MainActivity : AppCompatActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         val app = application as LudoApp
+        // The volume keys set the game's loudness (media volume), also between sounds.
+        volumeControlStream = AudioManager.STREAM_MUSIC
         setContent {
             LudoTheme {
                 var screen by rememberSaveable { mutableStateOf(Screen.SETUP) }
@@ -32,8 +35,11 @@ class MainActivity : AppCompatActivity() {
                 BackHandler(enabled = screen != Screen.SETUP, onBack = toSetup)
                 val game = app.game.game
                 when {
-                    screen == Screen.SETTINGS -> SettingsScreen(app.theme, onBack = toSetup)
-                    screen == Screen.GAME && game != null -> GameScreen(app.game, game, onBack = toSetup)
+                    screen == Screen.SETTINGS -> SettingsScreen(
+                        app.theme, app.sound, onBack = toSetup,
+                        onDemo = if (BuildConfig.DEV) { demo -> app.game.start(demo.setup, demo.state()); screen = Screen.GAME } else null,
+                    )
+                    screen == Screen.GAME && game != null -> GameScreen(app.game, game, app.sound, onBack = toSetup)
                     else -> SetupScreen(
                         game = app.game,
                         onPlay = { screen = Screen.GAME },

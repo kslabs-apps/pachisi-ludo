@@ -32,10 +32,11 @@ import androidx.compose.ui.unit.dp
 import com.ks.ludo.R
 
 @Composable
-fun TopBar(title: String, onBack: () -> Unit) {
+fun TopBar(title: String, onBack: () -> Unit, actions: @Composable () -> Unit = {}) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = onBack) { Icon(painterResource(R.drawable.ic_back), stringResource(R.string.common_back)) }
         Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f).padding(horizontal = 4.dp).semantics { heading() })
+        actions()
     }
 }
 

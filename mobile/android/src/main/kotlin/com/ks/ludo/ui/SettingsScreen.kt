@@ -16,6 +16,7 @@ import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -33,12 +34,14 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
 import androidx.core.os.LocaleListCompat
 import com.ks.ludo.BuildConfig
+import com.ks.ludo.Demo
 import com.ks.ludo.R
+import com.ks.ludo.sound.SoundPlayer
 import com.ks.utility.theme.ThemeMode
 import com.ks.utility.theme.ThemePreference
 
 @Composable
-fun SettingsScreen(theme: ThemePreference, onBack: () -> Unit) {
+fun SettingsScreen(theme: ThemePreference, sound: SoundPlayer, onBack: () -> Unit, onDemo: ((Demo) -> Unit)? = null) {
     // Both choices restart the screen, which then reads them again.
     val language = AppCompatDelegate.getApplicationLocales()[0]?.language.orEmpty()
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -71,6 +74,22 @@ fun SettingsScreen(theme: ThemePreference, onBack: () -> Unit) {
                     tag = "theme",
                     onSelect = theme::set,
                 )
+                DropDown(
+                    label = stringResource(R.string.settings_sound),
+                    options = listOf(true to stringResource(R.string.sound_on), false to stringResource(R.string.sound_off)),
+                    selected = sound.on,
+                    tag = "sound",
+                    onSelect = sound::set,
+                )
+                // DEV builds only: start where a capture, a token home and the win come within a few rolls.
+                if (onDemo != null) {
+                    OutlinedButton(onClick = { onDemo(Demo.CAPTURES) }, modifier = Modifier.fillMaxWidth().testTag("dev-captures")) {
+                        Text(stringResource(R.string.dev_captures))
+                    }
+                    OutlinedButton(onClick = { onDemo(Demo.ENDGAME) }, modifier = Modifier.fillMaxWidth().testTag("dev-endgame")) {
+                        Text(stringResource(R.string.dev_endgame))
+                    }
+                }
                 Hint(stringResource(R.string.settings_about, BuildConfig.VERSION_NAME))
             }
         }

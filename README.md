@@ -16,6 +16,8 @@ Offline Ludo for friends and family on one phone or tablet. Two to four players 
 
 The game is saved after every roll and move, so you can close the app at any time and continue later. The full rules are in [specs/rules.md](specs/rules.md).
 
+The game has sound: the die, each step, a snake's hiss when a token is cut, a chime and sparks when a token reaches home, and a fanfare with confetti for the winner. Turn it off in Settings or with the speaker button; on silent or vibrate the game stays quiet.
+
 ## Android
 
 Android 8.0 or later, phone or tablet. English and Hindi.

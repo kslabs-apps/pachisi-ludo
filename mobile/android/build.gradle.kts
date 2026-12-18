@@ -56,8 +56,11 @@ android {
         debug {
             applicationIdSuffix = ".dev"
             manifestPlaceholders["appLabel"] = "Pachisi Ludo DEV"
+            buildConfigField("boolean", "DEV", "true")
         }
         release {
+            // DEV builds show the demo games in Settings; R8 drops them from the released app.
+            buildConfigField("boolean", "DEV", devVariant.toString())
             if (devVariant) {
                 applicationIdSuffix = ".dev"
                 manifestPlaceholders["appLabel"] = "Pachisi Ludo DEV"

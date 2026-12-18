@@ -61,5 +61,11 @@
   "over.team": "{first} and {second} win",
   "over.place": "{place}. {color}",
   "over.again": "Play again",
-  "over.setup": "New game"
+  "over.setup": "New game",
+  "settings.sound": "Sound",
+  "sound.on": "On",
+  "sound.off": "Off",
+  "over.you": "You won!",
+  "dev.endgame": "DEV: start near the end",
+  "dev.captures": "DEV: practise captures"
 }
