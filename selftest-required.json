@@ -1,5 +1,5 @@
 [
-  "permissions.none",
+  "permissions.updates-only",
   "setup.modes",
   "game.capture",
   "game.safe-star",
@@ -10,6 +10,7 @@
   "game.win-rematch",
   "game.names",
   "game.whole",
+  "updates.off",
   "u1.language",
   "u2.theme",
   "u3.sizes",

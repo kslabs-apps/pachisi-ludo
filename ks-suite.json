@@ -5,7 +5,7 @@
   "platforms": ["android"],
   "stack": "Kotlin · Compose",
   "tagline": {
-    "en": "Offline Ludo for two to four players and the computer, with no ads and no internet permission.",
-    "hi": "दो से चार खिलाड़ियों और कंप्यूटर के साथ ऑफ़लाइन लूडो, बिना विज्ञापन और बिना इंटरनेट की इजाज़त के।"
+    "en": "Ludo for two to four players and the computer, with no ads. 100% offline gameplay · optional update check.",
+    "hi": "दो से चार खिलाड़ियों और कंप्यूटर के साथ लूडो, बिना विज्ञापन के। खेल 100% ऑफ़लाइन · अपडेट की जांच आपकी मर्ज़ी से।"
   }
 }

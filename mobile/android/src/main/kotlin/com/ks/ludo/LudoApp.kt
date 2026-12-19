@@ -21,6 +21,12 @@ class LudoApp : Application() {
     lateinit var sound: SoundPlayer
         private set
 
+    lateinit var updater: Updater
+        private set
+
+    /** The game is on the screen: an update never comes over it. */
+    @Volatile var playing = false
+
     override fun onCreate() {
         super.onCreate()
         val prefs = getSharedPreferences("settings", Context.MODE_PRIVATE)
@@ -29,6 +35,7 @@ class LudoApp : Application() {
         applyTheme(theme.mode)
         sound = SoundPlayer(this, prefs)
         game = GameController(getSharedPreferences(GameController.PREFERENCES, Context.MODE_PRIVATE), fairDice())
+        updater = Updater(this) { playing }
     }
 
     /** AppCompat restarts the open screen in the chosen theme; Compose then reads it from the system. */

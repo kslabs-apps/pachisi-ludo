@@ -7,7 +7,7 @@ tags: [overview, architecture, android]
 
 # Overview
 
-Pachisi Ludo is a Ludo board for one Android phone or tablet: two to four colours, each played by a person at the table or by the computer. It needs no internet, no account and no permission, and shows no ads.
+Pachisi Ludo is a Ludo board for one Android phone or tablet: two to four colours, each played by a person at the table or by the computer. The game needs no internet and no account, and shows no ads; the GitHub build can look for updates if the person wants it ([Constraints](constraints.md)).
 
 ## Parts
 
@@ -15,7 +15,7 @@ Pachisi Ludo is a Ludo board for one Android phone or tablet: two to four colour
 |---|---|
 | `shared/` (`:shared`) | The [rules](rules.md) in plain Kotlin, package `com.ks.ludo.engine`: no Android and no `java.*`, so it could become a common source set. `Ludo.roll` and `Ludo.move` are pure functions from one `GameState` to the next. `Computer` is the computer player, `SavedGame` the text a game is saved as. |
 | `mobile/android/` (`:mobile:android`) | The app, package `com.ks.ludo`: Compose and Material 3. `GameController` holds the game, saves it and gets the rolls; `ui/` draws it. |
-| `ks-utility/` | The suite's helpers (submodule): theme setting, language files, self-test helpers. |
+| `ks-utility/` | The suite's helpers (submodule): theme setting, language files, the updater (GitHub build only), self-test helpers. |
 
 ## The dice
 

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.0 · unreleased
+
+- **Updates from inside the app:** Settings has "Check for updates". A new version is downloaded, checked against our signature and handed to Android's installer.
+- **Off until you want it:** the app asks nobody until you press the button or turn on the automatic check. The game itself never uses the internet, and a Google Play build has no internet permission at all.
+
 ## 1.1.0 · 2026-12-18
 
 - **Sound:** the die rattles, tokens step square by square, a bell rings on a star, and a token coming out has its own note. The sounds are made by the app itself: no sound files, no internet, and the app stays as small and fast as before.
