@@ -41,7 +41,14 @@ import com.ks.utility.theme.ThemeMode
 import com.ks.utility.theme.ThemePreference
 
 @Composable
-fun SettingsScreen(theme: ThemePreference, sound: SoundPlayer, onBack: () -> Unit, onDemo: ((Demo) -> Unit)? = null) {
+fun SettingsScreen(
+    theme: ThemePreference,
+    sound: SoundPlayer,
+    onBack: () -> Unit,
+    /** "Updates"; nothing in the Google Play build. */
+    updates: @Composable () -> Unit,
+    onDemo: ((Demo) -> Unit)? = null,
+) {
     // Both choices restart the screen, which then reads them again.
     val language = AppCompatDelegate.getApplicationLocales()[0]?.language.orEmpty()
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -81,6 +88,7 @@ fun SettingsScreen(theme: ThemePreference, sound: SoundPlayer, onBack: () -> Uni
                     tag = "sound",
                     onSelect = sound::set,
                 )
+                updates()
                 // DEV builds only: start where a capture, a token home and the win come within a few rolls.
                 if (onDemo != null) {
                     OutlinedButton(onClick = { onDemo(Demo.CAPTURES) }, modifier = Modifier.fillMaxWidth().testTag("dev-captures")) {
