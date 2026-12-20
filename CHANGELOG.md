@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.2.0 · unreleased
+## 1.2.0 · 2026-12-20
 
 - **Updates from inside the app:** Settings has "Check for updates". A new version is downloaded, checked against our signature and handed to Android's installer.
 - **Off until you want it:** the app asks nobody until you press the button or turn on the automatic check. The game itself never uses the internet, and a Google Play build has no internet permission at all.
