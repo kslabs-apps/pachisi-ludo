@@ -12,6 +12,8 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
@@ -38,6 +40,7 @@ import com.ks.ludo.engine.PlayerKind
 import com.ks.ludo.engine.Position
 import com.ks.ludo.engine.Rules
 import com.ks.ludo.engine.SavedGame
+import com.ks.utility.appupdate.ui.UpdateTags
 import com.ks.utility.selftest.Box
 import com.ks.utility.selftest.LayoutAudit
 import com.ks.utility.selftest.SelfTestResult
@@ -50,6 +53,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
+import kotlin.math.abs
 import kotlin.random.Random
 
 /**
@@ -101,7 +105,7 @@ class KsSelfTestSuite {
         startedAt = SystemClock.uptimeMillis()
         val watchdog = watchdog { current }
         try {
-            step("permissions.none", ::noPermissions)
+            step("permissions.updates-only", ::permissions)
             step("setup.modes", ::setupModes)
             step("game.capture", ::capture)
             step("game.safe-star", ::safeStar)
@@ -112,6 +116,7 @@ class KsSelfTestSuite {
             step("game.win-rematch", ::winRematch)
             step("game.names", ::names)
             step("game.whole", ::wholeGame)
+            step("updates.off", ::updatesOff)
             step("u1.language", ::language)
             step("u2.theme", ::theme)
             if (ownPhone) log("u3.sizes not run: a person's own phone") else step("u3.sizes", ::sizes)
@@ -180,10 +185,27 @@ class KsSelfTestSuite {
 
     // ---- the steps
 
-    private fun noPermissions() {
+    /** The updater's two and no other; the Google Play build's "none" is checked by checkNoInternetPlay. */
+    private fun permissions() {
         val info = app.packageManager.getPackageInfo(app.packageName, PackageManager.GET_PERMISSIONS)
         val asked = info.requestedPermissions.orEmpty().filterNot { it.startsWith(app.packageName) }
-        assertEquals(emptyList<String>(), asked)
+        assertEquals(setOf("android.permission.INTERNET", "android.permission.REQUEST_INSTALL_PACKAGES"), asked.toSet())
+    }
+
+    /** Looking for updates is off in a new app, can be turned on and off, and a DEV build asks nobody. */
+    private fun updatesOff() {
+        val saved = app.getSharedPreferences("updates", Context.MODE_PRIVATE)
+        launch()
+        assertNull("nothing was asked", saved.getString("update.lastAttempt", null))
+        openSettings()
+        compose.onNodeWithTag(UpdateTags.AUTOMATIC).performScrollTo().assertIsOff()
+        tap(UpdateTags.AUTOMATIC)
+        compose.onNodeWithTag(UpdateTags.AUTOMATIC).assertIsOn()
+        tap(UpdateTags.AUTOMATIC)
+        compose.onNodeWithTag(UpdateTags.AUTOMATIC).assertIsOff()
+        tap(UpdateTags.CHECK)
+        waitFor("the answer") { shown(UpdateTags.STATUS) }
+        assertNull("a DEV build asks nobody", saved.getString("update.lastAttempt", null))
     }
 
     /** Every mode and start, through the setup screen. */
@@ -305,6 +327,7 @@ class KsSelfTestSuite {
         tap("seat-GREEN")
         tap("seat-YELLOW")
         tap("seat-BLUE")
+        tap("names")
         type("RED", "Alexandria")
         assertTrue("extra letters are left out", field("RED") == "Alexandr")
         compose.onNodeWithTag("name-RED").performImeAction()
@@ -312,6 +335,9 @@ class KsSelfTestSuite {
         type("GREEN", "प्रिया")
         type("BLUE", "Ravi")
         compose.onNodeWithTag("name-BLUE").performImeAction()
+        // The fields follow the seats, so Yellow's is the last and closes the keyboard.
+        waitFor("the last name") { compose.onNodeWithTag("name-YELLOW").fetchSemanticsNode().config.getOrNull(SemanticsProperties.Focused) == true }
+        compose.onNodeWithTag("name-YELLOW").performImeAction()
         // The computer takes Blue's seat and gives it back: the name waited.
         tap("seat-BLUE")
         waitFor("no field for the computer") { !shown("name-BLUE") }
@@ -333,6 +359,7 @@ class KsSelfTestSuite {
         prefs.edit().commit()
         launch(keep = true)
         assertText("Alexandr")
+        tap("names")
         assertEquals(listOf("Alexandr", "प्रिया", ""), listOf("RED", "GREEN", "YELLOW").map(::field))
         tap("resume")
         waitFor("the board") { shown("board") }
@@ -599,9 +626,16 @@ class KsSelfTestSuite {
             .putStringSet("computers", setOf("BLUE")).putStringSet("names", names).commit()
         launch(keep = true)
         audit(where + "setup", check)
+        val tablet = where.startsWith("2560x1600") || where.startsWith("1600x2560")
+        if (tablet) lobbyOnATablet(where)
+        // Also with the names and, where they are folded, the house rules open.
+        tap("names")
+        if (shown("rules")) tap("rules")
+        audit(where + "setup, all open", check)
         tap("resume")
         waitFor("the choice") { shown("token-0") }
         audit(where + "game", check)
+        if (tablet) onATablet(where)
         open(state(Mode.TWO, RED to listOf(57, 57, 57, 56), YELLOW to listOf(0, -1, -1, -1)), 1, names = names)
         roll()
         waitFor("the result") { compose.onAllNodes(isRoot()).fetchSemanticsNodes().size > 1 }
@@ -609,6 +643,33 @@ class KsSelfTestSuite {
         launch()
         openSettings()
         audit(where + "settings", check)
+    }
+
+    private fun place(tag: String) = compose.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+
+    /** On a tablet the first screen starts at the top, its columns begin and end together, and the seats lie as the yards do. */
+    private fun lobbyOnATablet(where: String) {
+        val (red, green, blue, yellow) = listOf(RED, GREEN, BLUE, YELLOW).map { place("seat-${it.name}") }
+        assertTrue("$where: the seats do not lie as the yards", red.top == green.top && blue.top == yellow.top && red.left == blue.left && green.left == yellow.left && blue.top > red.top)
+        val (mode, out) = place("mode-TWO") to place("out-1")
+        assertTrue("$where: the columns start at ${mode.top} and ${out.top}", abs(mode.top - out.top) <= 2f && mode.right < out.left)
+        val window = compose.onAllNodes(isRoot()).fetchSemanticsNodes().first().boundsInRoot
+        assertTrue("$where: the settings button is at ${place("settings").top}", place("settings").top < window.height * 0.1f)
+        assertTrue("$where: no start button in sight", place("start").let { it.height > 0f && it.bottom <= window.bottom })
+        if (window.height > window.width) assertTrue("$where: the columns end at ${place("names").bottom} and ${place("start").bottom}", abs(place("names").bottom - place("start").bottom) <= 2f)
+    }
+
+    /** On a tablet the board takes the room there is, and each pad is level with its own yard. */
+    // issue: LD-004
+    private fun onATablet(where: String) {
+        val board = place("board")
+        for (color in LudoColor.entries) {
+            val pad = place("pad-${color.name}")
+            val low = color == LudoColor.YELLOW || color == BLUE
+            assertTrue("$where: the pad of $color is not beside its yard", if (low) pad.bottom > board.center.y else pad.top < board.center.y)
+        }
+        val window = compose.onAllNodes(isRoot()).fetchSemanticsNodes().first().boundsInRoot
+        if (window.height > window.width) assertTrue("$where: the board is ${board.width} of ${window.width}", board.width > window.width * 0.9f)
     }
 
     /** Nothing outside the window, squeezed, or cut off, on every window of the screen; then [check] on all texts. */
@@ -668,7 +729,7 @@ class KsSelfTestSuite {
         const val WHOLE_GAME_MILLIS = 120_000L
         const val STALL_MILLIS = 10_000L
 
-        /** All 15 steps; `am instrument` is given 240 s (the suite's rule), the rest is for the result line. */
+        /** All 16 steps; `am instrument` is given 240 s (the suite's rule), the rest is for the result line. */
         const val SUITE_MILLIS = 225_000L
     }
 }

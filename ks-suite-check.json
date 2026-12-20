@@ -1,1 +1,1 @@
-{"no-updater": "offline by design: no INTERNET permission, so no update check; Settings shows the installed version (specs/constraints.md)", "issue-prefix": "LD", "ks-utility-modules": ["utility", "utility-selftest"]}
+{"issue-prefix": "LD", "ks-utility-modules": ["utility", "utility-app-update-ui", "utility-selftest"]}

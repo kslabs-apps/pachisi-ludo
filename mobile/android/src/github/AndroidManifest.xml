@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The GitHub build only: what the shared updater needs (specs/constraints.md). The Google Play build
+     (build type "play") has none of it, and checkNoInternetPlay fails if anything brings it there. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Asks for updates.json, only when the person presses the button or turns the switch on. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Hands a verified update to the system's installer, which asks again. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
+    <application>
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.updates"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/update_paths" />
+        </provider>
+    </application>
+</manifest>

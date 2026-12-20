@@ -1,13 +1,16 @@
 package com.ks.ludo
 
+import androidx.compose.ui.geometry.Offset
 import com.ks.ludo.engine.Computer
 import com.ks.ludo.engine.Ludo
+import com.ks.ludo.engine.LudoColor
 import com.ks.ludo.engine.Mode
 import com.ks.ludo.engine.Phase
 import com.ks.ludo.engine.Position
 import com.ks.ludo.engine.Rules
 import com.ks.ludo.ui.spots
 import com.ks.ludo.ui.stepsToHome
+import com.ks.ludo.ui.tapped
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -48,5 +51,22 @@ class AppUnitTest {
         assertEquals(6, stepsToHome(Position.ENTRANCE))
         assertEquals(5, stepsToHome(Position.COLUMN))
         assertEquals(1, stepsToHome(56))
+    }
+
+    @Test fun `a tap means the nearest token that may move`() {
+        val start = Ludo.newGame(Rules(Mode.TWO))
+        val tokens = listOf(0, 1, Position.YARD, Position.YARD)
+        val places = spots(start.players.map { if (it.color == LudoColor.RED) it.copy(tokens = tokens) else it })
+        fun tap(x: Float, y: Float, vararg choices: Int) = tapped(Offset(x, y), LudoColor.RED, tokens, choices.toList(), places)
+        // Two neighbours: the side of the line between them decides.
+        assertEquals(0, tap(1.9f, 6.5f, 0, 1))
+        assertEquals(1, tap(2.1f, 6.5f, 0, 1))
+        // Beside the token still counts, far from it does not, and nothing does without a choice.
+        assertEquals(1, tap(2.5f, 7.9f, 1))
+        assertEquals(null, tap(2.5f, 9f, 1))
+        assertEquals(null, tap(1.5f, 6.5f))
+        // Anywhere in the yard brings one out, when one may come out.
+        assertEquals(2, tap(0.3f, 0.3f, 0, 1, 2))
+        assertEquals(null, tap(0.3f, 0.3f, 0, 1))
     }
 }

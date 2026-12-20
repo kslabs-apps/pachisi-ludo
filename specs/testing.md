@@ -14,7 +14,8 @@ Run every Gradle command through the suite's build lock (`../scripts/quiet-build
 | Rules: every position with every roll, each rule, whole games with every combination of rules, damaged saves | `./gradlew :shared:test` |
 | Events for sound and effects: capture by and of a person, a token home, the win (`EventsTest`) | `./gradlew :shared:test` |
 | App: fair die, tokens never hide each other, the 8 characters of a name, saves with and without names; every sound is short, not silent and never clips, the WAV header (`SynthTest`) | `./gradlew :mobile:android:testDebugUnitTest` |
-| Lint (warnings are errors), language files, no-permission check, all unit tests | `./gradlew check` |
+| Pen and finger: at once or on lifting, a small slide, a cancelled touch, a resting hand (`QuickTapTest`, on a device or the emulator) | `am instrument` as below, with `-e class com.ks.ludo.QuickTapTest` |
+| Lint (warnings are errors), language files, permission check of every build, the Google Play build compiles, all unit tests | `./gradlew check` |
 | Minified DEV build | `./gradlew :mobile:android:assembleRelease -PksVariant=dev` (unsigned without signing values) |
 | Device self-test | build both APKs, then run `am instrument` on the emulator (below) |
 | Suite rules | `node ks-utility/typescript/tools/suite-check.mjs .` |
@@ -23,7 +24,7 @@ Run every Gradle command through the suite's build lock (`../scripts/quiet-build
 
 The self-test runs on real devices (or the headless emulator) before a tag, never on GitHub: `release.yml` builds and signs only (owner, 2026-12-17).
 
-`KsSelfTestSuite` (in the test APK only, never in the app) plays the real DEV build through its screens with given rolls and prints one `KS_SELFTEST` line to the log (tag `KsSelfTest`). `selftest-required.json` lists the steps it must hold: no permissions, every mode and start, capture, star, three sixes, teams, the computer's turn, save and continue, win and play again, own names (`game.names`: typed on the screen, in play, after save and continue and in the rematch, and the colour for an empty one), a whole game, and the four checks every app has:
+`KsSelfTestSuite` (in the test APK only, never in the app) plays the real DEV build through its screens with given rolls and prints one `KS_SELFTEST` line to the log (tag `KsSelfTest`). `selftest-required.json` lists the steps it must hold: only the updater's two permissions, looking for updates off until it is turned on (`updates.off`), every mode and start, capture, star, three sixes, teams, the computer's turn, save and continue, win and play again, own names (`game.names`: typed on the screen, in play, after save and continue and in the rematch, and the colour for an empty one), a whole game, and the four checks every app has:
 
 - `u1.language`: every screen in Hindi with no English left, and in English; no text cut off or broken inside a word.
 - `u2.theme`: light and dark from the setting, also after a restart.
