@@ -4,7 +4,7 @@
 
 - **Faster with a pen and with fingers:** the die rolls the moment it is touched, a pen moves a token at once, and a finger that slips a little still counts. Rolls and moves are quicker too.
 - **Better on a tablet:** a larger board and die, and every player's panel beside their own yard.
-- **A clearer first screen:** everything at a glance on a tablet, players in their colour, names behind "Edit names", and how far everyone is on the card to continue.
+- **A clearer first screen:** everything at a glance on a tablet, players in their colour and placed like the yards on the board, names behind "Edit names", and how far everyone is on the card to continue.
 
 ## 1.1.0 · 2026-12-18
 

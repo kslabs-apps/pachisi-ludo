@@ -50,6 +50,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
+import kotlin.math.abs
 import kotlin.random.Random
 
 /**
@@ -313,6 +314,9 @@ class KsSelfTestSuite {
         type("GREEN", "प्रिया")
         type("BLUE", "Ravi")
         compose.onNodeWithTag("name-BLUE").performImeAction()
+        // The fields follow the seats, so Yellow's is the last and closes the keyboard.
+        waitFor("the last name") { compose.onNodeWithTag("name-YELLOW").fetchSemanticsNode().config.getOrNull(SemanticsProperties.Focused) == true }
+        compose.onNodeWithTag("name-YELLOW").performImeAction()
         // The computer takes Blue's seat and gives it back: the name waited.
         tap("seat-BLUE")
         waitFor("no field for the computer") { !shown("name-BLUE") }
@@ -601,6 +605,8 @@ class KsSelfTestSuite {
             .putStringSet("computers", setOf("BLUE")).putStringSet("names", names).commit()
         launch(keep = true)
         audit(where + "setup", check)
+        val tablet = where.startsWith("2560x1600") || where.startsWith("1600x2560")
+        if (tablet) lobbyOnATablet(where)
         // Also with the names and, where they are folded, the house rules open.
         tap("names")
         if (shown("rules")) tap("rules")
@@ -608,7 +614,7 @@ class KsSelfTestSuite {
         tap("resume")
         waitFor("the choice") { shown("token-0") }
         audit(where + "game", check)
-        if (where.startsWith("2560x1600") || where.startsWith("1600x2560")) onATablet(where)
+        if (tablet) onATablet(where)
         open(state(Mode.TWO, RED to listOf(57, 57, 57, 56), YELLOW to listOf(0, -1, -1, -1)), 1, names = names)
         roll()
         waitFor("the result") { compose.onAllNodes(isRoot()).fetchSemanticsNodes().size > 1 }
@@ -618,10 +624,23 @@ class KsSelfTestSuite {
         audit(where + "settings", check)
     }
 
+    private fun place(tag: String) = compose.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+
+    /** On a tablet the first screen starts at the top, its columns begin and end together, and the seats lie as the yards do. */
+    private fun lobbyOnATablet(where: String) {
+        val (red, green, blue, yellow) = listOf(RED, GREEN, BLUE, YELLOW).map { place("seat-${it.name}") }
+        assertTrue("$where: the seats do not lie as the yards", red.top == green.top && blue.top == yellow.top && red.left == blue.left && green.left == yellow.left && blue.top > red.top)
+        val (mode, out) = place("mode-TWO") to place("out-1")
+        assertTrue("$where: the columns start at ${mode.top} and ${out.top}", abs(mode.top - out.top) <= 2f && mode.right < out.left)
+        val window = compose.onAllNodes(isRoot()).fetchSemanticsNodes().first().boundsInRoot
+        assertTrue("$where: the settings button is at ${place("settings").top}", place("settings").top < window.height * 0.1f)
+        assertTrue("$where: no start button in sight", place("start").let { it.height > 0f && it.bottom <= window.bottom })
+        if (window.height > window.width) assertTrue("$where: the columns end at ${place("names").bottom} and ${place("start").bottom}", abs(place("names").bottom - place("start").bottom) <= 2f)
+    }
+
     /** On a tablet the board takes the room there is, and each pad is level with its own yard. */
     // issue: LD-004
     private fun onATablet(where: String) {
-        fun place(tag: String) = compose.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
         val board = place("board")
         for (color in LudoColor.entries) {
             val pad = place("pad-${color.name}")

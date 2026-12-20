@@ -1,6 +1,7 @@
 package com.ks.ludo.ui
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -9,6 +10,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.unit.dp
 import com.ks.ludo.engine.LudoColor
 import kotlin.math.PI
 import kotlin.math.cos
@@ -88,6 +90,21 @@ fun Crest(modifier: Modifier = Modifier) {
             val right = color == LudoColor.GREEN || color == LudoColor.YELLOW
             val low = color == LudoColor.YELLOW || color == LudoColor.BLUE
             drawToken(color, Offset(side * if (right) 0.8f else 0.2f, side * if (low) 0.8f else 0.2f), side * 0.2f, colors)
+        }
+    }
+}
+
+/** A narrow woven edge: stitches of the four dyes, in the order of play. */
+@Composable
+fun WovenEdge(modifier: Modifier = Modifier) {
+    val colors = LocalBoardColors.current
+    Canvas(modifier.height(3.dp)) {
+        val count = (size.width / 28.dp.toPx()).toInt().coerceAtLeast(1) / LudoColor.entries.size * LudoColor.entries.size
+        val step = size.width / count.coerceAtLeast(1)
+        val gap = 4.dp.toPx()
+        for (i in 0 until count) {
+            val dye = colors[LudoColor.entries[i % LudoColor.entries.size]].fill
+            drawRoundRect(dye, Offset(i * step + gap / 2, 0f), Size(step - gap, size.height), CornerRadius(size.height / 2))
         }
     }
 }

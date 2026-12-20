@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -36,6 +37,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.ks.ludo.R
 
 @Composable
@@ -55,9 +57,9 @@ fun SectionTitle(text: String) {
     Text(text, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 16.dp).semantics { heading() })
 }
 
-/** One of a few choices side by side; the chosen one is filled. */
+/** One of a few choices side by side; the chosen one is filled. On [oneLine] a long text gets smaller instead of wrapping. */
 @Composable
-fun Choice(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun Choice(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, oneLine: Boolean = false) {
     val scheme = MaterialTheme.colorScheme
     Surface(
         selected = selected,
@@ -69,19 +71,27 @@ fun Choice(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modif
         border = BorderStroke(1.dp, if (selected) scheme.primary else scheme.outlineVariant),
     ) {
         Box(
-            Modifier.heightIn(min = 48.dp).padding(8.dp),
+            Modifier.heightIn(min = 48.dp).padding(horizontal = if (oneLine) 4.dp else 8.dp, vertical = 8.dp),
             contentAlignment = Alignment.Center,
-        ) { Text(text, style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center) }
+        ) {
+            val style = MaterialTheme.typography.bodyLarge
+            if (oneLine) {
+                val size = TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = style.fontSize, stepSize = 0.5.sp)
+                Text(text, style = style, textAlign = TextAlign.Center, autoSize = size, maxLines = 1, softWrap = false)
+            } else {
+                Text(text, style = style, textAlign = TextAlign.Center)
+            }
+        }
     }
 }
 
-/** [items] in rows of [columns], each as wide as the others. */
+/** [items] in rows of [columns], each as wide as the others; with [fill] the rows share the height they are given. */
 @Composable
-fun <T> Grid(items: List<T>, columns: Int, modifier: Modifier = Modifier, content: @Composable (T, Modifier) -> Unit) {
+fun <T> Grid(items: List<T>, columns: Int, modifier: Modifier = Modifier, fill: Boolean = false, content: @Composable (T, Modifier) -> Unit) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         for (row in items.chunked(columns)) {
             Row(
-                Modifier.height(IntrinsicSize.Min),
+                if (fill) Modifier.weight(1f) else Modifier.height(IntrinsicSize.Min),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 for (item in row) content(item, Modifier.weight(1f).fillMaxHeight())
