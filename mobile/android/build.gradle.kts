@@ -1,7 +1,7 @@
 import com.android.build.api.artifact.SingleArtifact
 import java.util.Properties
 
-// Pachisi Ludo, the phone app. Fully offline: see specs/constraints.md before adding anything here.
+// Pachisi Ludo, the phone app. The game is fully offline: see specs/constraints.md before adding anything here.
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -70,10 +70,21 @@ android {
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
             signingConfig = signingConfigs.findByName("release")
         }
+        // The Google Play build: the release without the updater and its permissions (src/play).
+        create("play") {
+            initWith(getByName("release"))
+            matchingFallbacks += "release"
+        }
+    }
+    // What only the GitHub build has: the shared updater, its two permissions and its FileProvider.
+    for (type in listOf("debug", "release")) sourceSets.getByName(type).apply {
+        kotlin.directories.add("src/github/kotlin")
+        res.directories.add("src/github/res")
+        manifest.srcFile("src/github/AndroidManifest.xml")
     }
     // The DEV icon: the same drawing on a striped ground.
     sourceSets.getByName("debug").res.directories.add("src/dev/res")
-    if (devVariant) sourceSets.getByName("release").res.directories.add("src/dev/res")
+    if (devVariant) for (type in listOf("release", "play")) sourceSets.getByName(type).res.directories.add("src/dev/res")
 
     // English and Hindi only: drops the other languages AppCompat and Material bring.
     androidResources { localeFilters += listOf("en", "hi") }
@@ -105,6 +116,9 @@ android {
 dependencies {
     implementation(project(":shared"))
     implementation(libs.ks.utility)
+    // Not in the Google Play build, which has no updater.
+    debugImplementation(libs.ks.app.update.ui)
+    releaseImplementation(libs.ks.app.update.ui)
 
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.appcompat)
@@ -144,13 +158,16 @@ val languageResources by tasks.registering(Exec::class) {
 tasks.named("check") { dependsOn(checkLanguageFiles) }
 tasks.named("preBuild") { dependsOn(languageResources) }
 
-// ---- No network, ever ------------------------------------------------------------------------------
-// Fails the build when the merged manifest of any variant asks for a permission that is not the app's
-// own, so no library can add one unnoticed (specs/constraints.md).
+// ---- No network but the updater's -------------------------------------------------------------------
+// Fails the build when a merged manifest asks for a permission beyond its own list, so no library can add
+// one unnoticed (specs/constraints.md): none at all in the Google Play build, the updater's two elsewhere.
 abstract class CheckNoInternet : DefaultTask() {
     @get:InputFile
     @get:PathSensitive(PathSensitivity.NONE)
     abstract val manifest: RegularFileProperty
+
+    @get:Input
+    abstract val allowed: ListProperty<String>
 
     @get:OutputFile
     abstract val report: RegularFileProperty
@@ -161,11 +178,12 @@ abstract class CheckNoInternet : DefaultTask() {
             .map { it.groupValues[1] }
             // AndroidX's own signature permission for receivers that are not exported; it opens nothing.
             .filterNot { it.startsWith("com.ks.ludo") && it.endsWith(".DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION") }
-            .toList()
-        if (asked.isNotEmpty()) {
-            throw GradleException("Pachisi Ludo needs no permission, but the merged manifest asks for: ${asked.joinToString()}")
+            .toSortedSet()
+        val expected = allowed.get().toSortedSet()
+        if (asked != expected) {
+            throw GradleException("The merged manifest asks for $asked, but this build of Pachisi Ludo must ask for $expected")
         }
-        report.get().asFile.writeText("No permission.\n")
+        report.get().asFile.writeText("Permissions: ${asked.ifEmpty { "none" }}\n")
     }
 }
 
@@ -174,11 +192,14 @@ androidComponents {
         val name = variant.name.replaceFirstChar { it.uppercase() }
         val task = tasks.register<CheckNoInternet>("checkNoInternet$name") {
             group = "verification"
-            description = "Fails if the ${variant.name} merged manifest asks for any permission."
+            description = "Fails if the ${variant.name} merged manifest asks for other permissions than it may."
             manifest.set(variant.artifacts.get(SingleArtifact.MERGED_MANIFEST))
+            allowed.set(if (variant.buildType == "play") emptyList() else listOf("android.permission.INTERNET", "android.permission.REQUEST_INSTALL_PACKAGES"))
             report.set(layout.buildDirectory.file("reports/no-internet/${variant.name}.txt"))
         }
         tasks.matching { it.name == "assemble$name" || it.name == "bundle$name" || it.name == "check" }
             .configureEach { dependsOn(task) }
     }
 }
+// No workflow builds the Google Play build yet, so the check at least compiles it.
+tasks.matching { it.name == "check" }.configureEach { dependsOn("compilePlayKotlin") }

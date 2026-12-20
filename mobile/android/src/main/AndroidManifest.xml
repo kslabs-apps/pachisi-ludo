@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Pachisi Ludo asks for no permission at all: the build fails if a library adds one
-     (checkNoInternetRelease in build.gradle.kts). -->
+<!-- The game asks for no permission. The GitHub build adds the updater's two in src/github; the build fails
+     if a library adds another (checkNoInternet... in build.gradle.kts). -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 

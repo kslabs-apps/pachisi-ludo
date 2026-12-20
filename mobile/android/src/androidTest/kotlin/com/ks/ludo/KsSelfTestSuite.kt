@@ -12,6 +12,8 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
@@ -38,6 +40,7 @@ import com.ks.ludo.engine.PlayerKind
 import com.ks.ludo.engine.Position
 import com.ks.ludo.engine.Rules
 import com.ks.ludo.engine.SavedGame
+import com.ks.utility.appupdate.ui.UpdateTags
 import com.ks.utility.selftest.Box
 import com.ks.utility.selftest.LayoutAudit
 import com.ks.utility.selftest.SelfTestResult
@@ -102,7 +105,7 @@ class KsSelfTestSuite {
         startedAt = SystemClock.uptimeMillis()
         val watchdog = watchdog { current }
         try {
-            step("permissions.none", ::noPermissions)
+            step("permissions.updates-only", ::permissions)
             step("setup.modes", ::setupModes)
             step("game.capture", ::capture)
             step("game.safe-star", ::safeStar)
@@ -113,6 +116,7 @@ class KsSelfTestSuite {
             step("game.win-rematch", ::winRematch)
             step("game.names", ::names)
             step("game.whole", ::wholeGame)
+            step("updates.off", ::updatesOff)
             step("u1.language", ::language)
             step("u2.theme", ::theme)
             if (ownPhone) log("u3.sizes not run: a person's own phone") else step("u3.sizes", ::sizes)
@@ -181,10 +185,27 @@ class KsSelfTestSuite {
 
     // ---- the steps
 
-    private fun noPermissions() {
+    /** The updater's two and no other; the Google Play build's "none" is checked by checkNoInternetPlay. */
+    private fun permissions() {
         val info = app.packageManager.getPackageInfo(app.packageName, PackageManager.GET_PERMISSIONS)
         val asked = info.requestedPermissions.orEmpty().filterNot { it.startsWith(app.packageName) }
-        assertEquals(emptyList<String>(), asked)
+        assertEquals(setOf("android.permission.INTERNET", "android.permission.REQUEST_INSTALL_PACKAGES"), asked.toSet())
+    }
+
+    /** Looking for updates is off in a new app, can be turned on and off, and a DEV build asks nobody. */
+    private fun updatesOff() {
+        val saved = app.getSharedPreferences("updates", Context.MODE_PRIVATE)
+        launch()
+        assertNull("nothing was asked", saved.getString("update.lastAttempt", null))
+        openSettings()
+        compose.onNodeWithTag(UpdateTags.AUTOMATIC).performScrollTo().assertIsOff()
+        tap(UpdateTags.AUTOMATIC)
+        compose.onNodeWithTag(UpdateTags.AUTOMATIC).assertIsOn()
+        tap(UpdateTags.AUTOMATIC)
+        compose.onNodeWithTag(UpdateTags.AUTOMATIC).assertIsOff()
+        tap(UpdateTags.CHECK)
+        waitFor("the answer") { shown(UpdateTags.STATUS) }
+        assertNull("a DEV build asks nobody", saved.getString("update.lastAttempt", null))
     }
 
     /** Every mode and start, through the setup screen. */
@@ -708,7 +729,7 @@ class KsSelfTestSuite {
         const val WHOLE_GAME_MILLIS = 120_000L
         const val STALL_MILLIS = 10_000L
 
-        /** All 15 steps; `am instrument` is given 240 s (the suite's rule), the rest is for the result line. */
+        /** All 16 steps; `am instrument` is given 240 s (the suite's rule), the rest is for the result line. */
         const val SUITE_MILLIS = 225_000L
     }
 }

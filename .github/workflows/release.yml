@@ -52,6 +52,7 @@ jobs:
       display-name: Pachisi Ludo
       android-module: ":mobile:android"   # phone only: no tv-module, no desktop
       beta-platforms: ""
+      signed-updates: true                # the updater installs nothing from an unsigned release
       node: true                          # the ks-utility language tool runs before each build
       test-tasks: ":shared:test :mobile:android:testDebugUnitTest"
       ci-workflow: "ci.yml"

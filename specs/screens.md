@@ -42,7 +42,7 @@ The winner or winning team, everyone's place, **Play again** (same seats and rul
 
 ## Settings
 
-Language, theme and sound (drop-downs, each with its label above the field), the version and the privacy note. A DEV build also has two demo games that start where a capture, a token home and the win come within a few rolls (`Demo.kt`); the released app has none.
+Language, theme and sound (drop-downs, each with its label above the field), **Updates** (the shared section of ks-utility, in the GitHub build only: the version, the switch that is off at first, **Check for updates** and its answer), the version and the privacy note. The update window comes over the setup or the settings, never over a game. A DEV build also has two demo games that start where a capture, a token home and the win come within a few rolls (`Demo.kt`); the released app has none.
 
 ## Artwork
 

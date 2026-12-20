@@ -6,6 +6,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -25,6 +26,7 @@ class MainActivity : AppCompatActivity() {
         val app = application as LudoApp
         // The volume keys set the game's loudness (media volume), also between sounds.
         volumeControlStream = AudioManager.STREAM_MUSIC
+        app.updater.attach(this)
         setContent {
             LudoTheme {
                 var screen by rememberSaveable { mutableStateOf(Screen.SETUP) }
@@ -34,9 +36,10 @@ class MainActivity : AppCompatActivity() {
                 }
                 BackHandler(enabled = screen != Screen.SETUP, onBack = toSetup)
                 val game = app.game.game
+                SideEffect { app.playing = screen == Screen.GAME }
                 when {
                     screen == Screen.SETTINGS -> SettingsScreen(
-                        app.theme, app.sound, onBack = toSetup,
+                        app.theme, app.sound, onBack = toSetup, updates = { app.updater.Section() },
                         onDemo = if (BuildConfig.DEV) { demo -> app.game.start(demo.setup, demo.state()); screen = Screen.GAME } else null,
                     )
                     screen == Screen.GAME && game != null -> GameScreen(app.game, game, app.sound, onBack = toSetup)
@@ -46,7 +49,15 @@ class MainActivity : AppCompatActivity() {
                         onSettings = { screen = Screen.SETTINGS },
                     )
                 }
+                app.updater.Popup()
             }
         }
+        // At a new opening, not after a rotation or a change of theme or language.
+        if (savedInstanceState == null) window.decorView.post { app.updater.onOpened() }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        (application as LudoApp).updater.onForeground()
     }
 }
