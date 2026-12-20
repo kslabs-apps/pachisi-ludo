@@ -1,6 +1,7 @@
 package com.ks.ludo.ui
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -20,10 +22,15 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.collapse
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.expand
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -62,23 +69,51 @@ fun Choice(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modif
         border = BorderStroke(1.dp, if (selected) scheme.primary else scheme.outlineVariant),
     ) {
         Box(
-            Modifier.heightIn(min = 48.dp).padding(horizontal = 12.dp, vertical = 8.dp),
+            Modifier.heightIn(min = 48.dp).padding(8.dp),
             contentAlignment = Alignment.Center,
         ) { Text(text, style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center) }
     }
 }
 
-/** [items] two in a row, each as wide as the other. */
+/** [items] in rows of [columns], each as wide as the others. */
 @Composable
-fun <T> Pairs(items: List<T>, modifier: Modifier = Modifier, content: @Composable (T, Modifier) -> Unit) {
+fun <T> Grid(items: List<T>, columns: Int, modifier: Modifier = Modifier, content: @Composable (T, Modifier) -> Unit) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        for (pair in items.chunked(2)) {
+        for (row in items.chunked(columns)) {
             Row(
                 Modifier.height(IntrinsicSize.Min),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                for (item in pair) content(item, Modifier.weight(1f).fillMaxHeight())
-                if (pair.size == 1) Spacer(Modifier.weight(1f))
+                for (item in row) content(item, Modifier.weight(1f).fillMaxHeight())
+                repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+    }
+}
+
+/** A line that opens and closes what stands under it; [summary] says what is inside. */
+@Composable
+fun Expander(title: String, summary: String?, open: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier = Modifier) {
+    val ink = MaterialTheme.colorScheme.onSurfaceVariant
+    Surface(
+        modifier = modifier.fillMaxWidth().semantics {
+            role = Role.Button
+            if (open) collapse { onChange(false); true } else expand { onChange(true); true }
+        },
+        onClick = { onChange(!open) },
+        shape = MaterialTheme.shapes.medium,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    ) {
+        Row(
+            Modifier.heightIn(min = 48.dp).padding(horizontal = 16.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(title, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+            if (summary != null) Text(summary, style = MaterialTheme.typography.bodyMedium, color = ink)
+            Canvas(Modifier.size(12.dp).rotate(if (open) 180f else 0f)) {
+                val (low, high) = size.height * 0.7f to size.height * 0.3f
+                drawLine(ink, Offset(0f, high), Offset(size.width / 2, low), 2.dp.toPx(), StrokeCap.Round)
+                drawLine(ink, Offset(size.width / 2, low), Offset(size.width, high), 2.dp.toPx(), StrokeCap.Round)
             }
         }
     }

@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -34,6 +35,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -81,10 +83,12 @@ import com.ks.ludo.sound.SoundPlayer
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-private const val ROLL_MILLIS = 420
-private const val STEP_MILLIS = 110
-private const val READ_MILLIS = 700L
-private const val THINK_MILLIS = 350L
+private const val ROLL_MILLIS = 280
+private const val STEP_MILLIS = 85
+private const val READ_MILLIS = 500L
+private const val THINK_MILLIS = 200L
+/** Before the app plays a person's only move: long enough to see the roll, no wait. */
+private const val ONLY_MOVE_MILLIS = 150L
 private const val BURST_MILLIS = 650
 private const val CELEBRATION_MILLIS = 3600
 
@@ -145,7 +149,7 @@ fun GameScreen(controller: GameController, state: GameState, sound: SoundPlayer,
                     controller.roll()
                 }
                 state.phase == Phase.MOVE && (computer || only != null) -> {
-                    delay(THINK_MILLIS)
+                    delay(if (computer) THINK_MILLIS else ONLY_MOVE_MILLIS)
                     controller.move(only ?: Computer.choose(state))
                 }
             }
@@ -162,7 +166,11 @@ fun GameScreen(controller: GameController, state: GameState, sound: SoundPlayer,
     val names = controller.names(state)
     val called = @Composable { color: LudoColor -> playerName(color, names) }
     val spoken = @Composable { color: LudoColor -> spokenName(color, names) }
-    val pad = @Composable { color: LudoColor, modifier: Modifier ->
+    val scroll = rememberScrollState()
+    // A pixel or two over from rounding is nothing to scroll (LD-003).
+    val slack = with(LocalDensity.current) { 4.dp.roundToPx() }
+    val scrolls by remember(slack) { derivedStateOf { scroll.maxValue in slack until Int.MAX_VALUE } }
+    val pad = @Composable { color: LudoColor, large: Boolean, modifier: Modifier ->
         if (color in state.rules.mode.colors) {
             PlayerPad(
                 state = board,
@@ -173,6 +181,8 @@ fun GameScreen(controller: GameController, state: GameState, sound: SoundPlayer,
                 die = if (settled) state.die.takeIf { state.phase == Phase.MOVE } else step?.die,
                 rolling = if (!settled && step?.move == null) progress::value else null,
                 onRoll = if (human && state.phase == Phase.ROLL && color == state.turn) controller::roll else null,
+                large = large,
+                scrolls = scrolls,
                 modifier = modifier,
             )
         } else {
@@ -208,6 +218,7 @@ fun GameScreen(controller: GameController, state: GameState, sound: SoundPlayer,
             onChoose = controller::move,
             burst = burst,
             burstProgress = burstProgress::value,
+            scrolls = scrolls,
             modifier = modifier.testTag("board"),
         )
     }
@@ -223,33 +234,44 @@ fun GameScreen(controller: GameController, state: GameState, sound: SoundPlayer,
                     // Wide: the pads stand beside the board, next to their own yards.
                     val side = minOf(height - 12.dp, room - 336.dp)
                     Row(Modifier.fillMaxSize().padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally)) {
-                        Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            pad(LudoColor.RED, Modifier.fillMaxWidth())
-                            pad(LudoColor.BLUE, Modifier.fillMaxWidth())
-                            status(Modifier.fillMaxWidth())
+                        val large = side >= LARGE_BOARD
+                        val apart = Arrangement.spacedBy(12.dp)
+                        Column(
+                            Modifier.weight(1f).fillMaxHeight().verticalScroll(scroll).heightIn(min = height - 12.dp),
+                            verticalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Column(verticalArrangement = apart) {
+                                pad(LudoColor.RED, large, Modifier.fillMaxWidth())
+                                if (large) status(Modifier.fillMaxWidth())
+                            }
+                            Column(Modifier.padding(top = 12.dp), verticalArrangement = apart) {
+                                if (!large) status(Modifier.fillMaxWidth())
+                                pad(LudoColor.BLUE, large, Modifier.fillMaxWidth())
+                            }
                         }
                         cloth(Modifier.size(side))
-                        Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            pad(LudoColor.GREEN, Modifier.fillMaxWidth())
-                            pad(LudoColor.YELLOW, Modifier.fillMaxWidth())
+                        Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.SpaceBetween) {
+                            pad(LudoColor.GREEN, large, Modifier.fillMaxWidth())
+                            pad(LudoColor.YELLOW, large, Modifier.fillMaxWidth())
                         }
                     }
                 } else {
-                    val side = minOf(room, maxOf(height - 272.dp, 216.dp), 720.dp)
+                    val large = minOf(room, height - 336.dp) >= LARGE_BOARD
+                    val side = minOf(room, maxOf(height - if (large) 336.dp else 272.dp, 216.dp))
                     Column(
-                        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).heightIn(min = height),
+                        Modifier.fillMaxSize().verticalScroll(scroll).heightIn(min = height),
                         verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         val width = Modifier.width(maxOf(side, minOf(room, 360.dp)))
                         Row(width, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            pad(LudoColor.RED, Modifier.weight(1f))
-                            pad(LudoColor.GREEN, Modifier.weight(1f))
+                            pad(LudoColor.RED, large, Modifier.weight(1f))
+                            pad(LudoColor.GREEN, large, Modifier.weight(1f))
                         }
                         cloth(Modifier.size(side))
                         Row(width, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            pad(LudoColor.BLUE, Modifier.weight(1f))
-                            pad(LudoColor.YELLOW, Modifier.weight(1f))
+                            pad(LudoColor.BLUE, large, Modifier.weight(1f))
+                            pad(LudoColor.YELLOW, large, Modifier.weight(1f))
                         }
                         status(Modifier.fillMaxWidth())
                     }
@@ -271,9 +293,12 @@ private fun PlayerPad(
     die: Int?,
     rolling: (() -> Float)?,
     onRoll: (() -> Unit)?,
+    large: Boolean,
+    scrolls: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val player = state.player(color)
+    val dieSize = if (large) LARGE_DIE else DIE
     val scheme = MaterialTheme.colorScheme
     val colors = LocalBoardColors.current
     val seat = seatName(state.rules.mode, color, player.kind)
@@ -290,15 +315,19 @@ private fun PlayerPad(
     ) {
         Box(
             Modifier
+                // clickable keeps the keyboard and the screen reader; the quick tap is there first for pen and finger.
+                .then(if (scrolls) Modifier else Modifier.quickTap(press = true) { onRoll?.invoke(); onRoll != null })
+                // The die counts at a finger's first touch too, so the system must not take that touch for Back.
+                .then(if (onRoll != null && !scrolls) Modifier.systemGestureExclusion() else Modifier)
                 .then(if (onRoll != null) Modifier.clickable(role = Role.Button, onClick = onRoll).testTag("roll") else Modifier)
-                .padding(8.dp),
+                .padding(if (large) 12.dp else 8.dp),
         ) {
             Column(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { contentDescription = description }) {
                 // The name has the whole width, also over the die; a wide one gets smaller, not shorter.
-                val style = MaterialTheme.typography.titleSmall
+                val style = if (large) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleSmall
                 val line = with(LocalDensity.current) { style.lineHeight.toDp() }
                 Row(Modifier.heightIn(min = line), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    TokenBadge(color, Modifier.size(20.dp))
+                    TokenBadge(color, Modifier.size(if (large) 28.dp else 20.dp))
                     Text(
                         name,
                         style = style,
@@ -306,8 +335,8 @@ private fun PlayerPad(
                         maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
                     )
                 }
-                Column(Modifier.heightIn(min = DIE).padding(end = if (active) DIE + 8.dp else 0.dp), verticalArrangement = Arrangement.Center) {
-                    Text(seat, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+                Column(Modifier.heightIn(min = dieSize).padding(end = if (active) dieSize + 8.dp else 0.dp), verticalArrangement = Arrangement.Center) {
+                    Text(seat, style = if (large) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
                     // One mark for each token, filled when it is home.
                     Canvas(Modifier.padding(top = 4.dp).size(width = 52.dp, height = 8.dp)) {
                         for (i in 0 until Board.TOKENS) {
@@ -324,7 +353,7 @@ private fun PlayerPad(
                 val face = if (die == null) 5 else if (turn < 0.85f) (die + (turn * 7).toInt()) % 6 + 1 else die
                 val ready = onRoll != null
                 Canvas(
-                    Modifier.align(Alignment.BottomEnd).size(DIE).rotate(if (rolling == null) 0f else turn * 360f)
+                    Modifier.align(Alignment.BottomEnd).size(dieSize).rotate(if (rolling == null) 0f else turn * 360f)
                         .semantics { dieText?.let { contentDescription = it } },
                 ) {
                     drawDie(
@@ -340,6 +369,10 @@ private fun PlayerPad(
 }
 
 private val DIE = 44.dp
+
+/** On a tablet the board leaves room for a die that is easy to hit from across the table. */
+private val LARGE_DIE = 72.dp
+private val LARGE_BOARD = 560.dp
 
 /** A thrown die is ivory with dark dots in both themes. */
 private val LightInk = Color(0xFF1F1B16)

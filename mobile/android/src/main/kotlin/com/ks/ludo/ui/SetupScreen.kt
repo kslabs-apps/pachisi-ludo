@@ -3,7 +3,9 @@ package com.ks.ludo.ui
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -18,6 +20,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
@@ -46,6 +49,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -59,11 +63,14 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.ks.ludo.GameController
 import com.ks.ludo.NameRule
 import com.ks.ludo.R
 import com.ks.ludo.Setup
+import com.ks.ludo.engine.Board
 import com.ks.ludo.engine.GameState
 import com.ks.ludo.engine.Ludo
 import com.ks.ludo.engine.LudoColor
@@ -77,6 +84,13 @@ private val SetupSaver = Saver<Setup, List<String>>(
     save = { setup -> listOf(SavedGame.write(Ludo.newGame(setup.rules))) + setup.computers.map { it.name } },
     restore = { saved -> SavedGame.read(saved[0])?.let { Setup(it.rules, saved.drop(1).map(LudoColor::valueOf).toSet()) } },
 )
+
+/** From here on who plays and how they play stand side by side, so that all of it is seen at once on a tablet. */
+private val WIDE = 760.dp
+private val LOBBY = 1040.dp
+
+/** Four choices fit side by side from this width on, in both languages, unless the text is large. */
+private val FOUR_ACROSS = 440.dp
 
 /** The first screen: go on with the last game, or agree on a new one. */
 @Composable
@@ -103,73 +117,127 @@ fun SetupScreen(game: GameController, onPlay: () -> Unit, onSettings: () -> Unit
         onSettings()
     }
 
-    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-        Column(Modifier.safeDrawingPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
-            Column(
-                Modifier.weight(1f).widthIn(max = 600.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f).semantics { heading() })
-                    IconButton(onClick = toSettings, modifier = Modifier.testTag("settings")) { Icon(painterResource(R.drawable.ic_settings), stringResource(R.string.common_settings)) }
-                }
-                game.inProgress?.let { ResumeCard(it, game.names(it), onPlay) }
+    var editNames by rememberSaveable { mutableStateOf(false) }
+    var showRules by rememberSaveable { mutableStateOf(false) }
+    val apart = Arrangement.spacedBy(8.dp)
+    val largeText = density.fontScale >= 1.3f
 
-                SectionTitle(stringResource(R.string.setup_mode))
-                Pairs(Mode.entries, Modifier.selectableGroup()) { mode, modifier ->
-                    Choice(modeName(mode), rules.mode == mode, { change(rules.copy(mode = mode)) }, modifier.testTag("mode-${mode.name}"))
-                }
+    val header = @Composable {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Crest(Modifier.size(40.dp))
+            Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f).semantics { heading() })
+            IconButton(onClick = toSettings, modifier = Modifier.testTag("settings")) { Icon(painterResource(R.drawable.ic_settings), stringResource(R.string.common_settings)) }
+        }
+        game.inProgress?.let { ResumeCard(it, game.names(it), onPlay) }
+    }
+    val who = @Composable { columns: Int ->
+        SectionTitle(stringResource(R.string.setup_mode))
+        Grid(Mode.entries, columns, Modifier.selectableGroup()) { mode, modifier ->
+            Choice(modeName(mode), rules.mode == mode, { change(rules.copy(mode = mode)) }, modifier.testTag("mode-${mode.name}"))
+        }
 
-                SectionTitle(stringResource(R.string.setup_seats))
-                Hint(stringResource(R.string.setup_seats_hint))
-                Pairs(rules.mode.colors) { color, modifier ->
-                    Seat(rules.mode, color, color in setup.computers, modifier.testTag("seat-${color.name}")) { computer ->
-                        setup = setup.copy(computers = if (computer) setup.computers + color else setup.computers - color)
-                    }
-                }
-
-                val people = rules.mode.colors - setup.computers
-                if (people.isNotEmpty()) {
-                    Hint(stringResource(R.string.setup_names_hint))
-                    for (color in people) key(color) { NameField(color, names.getValue(color), last = color == people.last()) }
-                }
-
-                SectionTitle(stringResource(R.string.setup_out))
-                Pairs(Rules.startChoices, Modifier.selectableGroup()) { out, modifier ->
-                    val text = when (out) {
-                        0 -> R.string.out_classic
-                        1 -> R.string.out_one
-                        2 -> R.string.out_fast
-                        else -> R.string.out_rush
-                    }
-                    Choice(stringResource(text), rules.tokensOut == out, { change(rules.copy(tokensOut = out)) }, modifier.testTag("out-$out"))
-                }
-
-                SectionTitle(stringResource(R.string.setup_rules))
-                Surface(shape = MaterialTheme.shapes.medium, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
-                    Column {
-                        Rule(R.string.rule_three_sixes, R.string.rule_three_sixes_hint, rules.threeSixes) { change(rules.copy(threeSixes = it)) }
-                        HorizontalDivider()
-                        Rule(R.string.rule_capture, R.string.rule_capture_hint, rules.captureToEnter) { change(rules.copy(captureToEnter = it)) }
-                        HorizontalDivider()
-                        if (rules.mode == Mode.TEAMS) {
-                            Rule(R.string.rule_carry_over, R.string.rule_carry_over_hint, rules.partnerCarryOver) { change(rules.copy(partnerCarryOver = it)) }
-                            HorizontalDivider()
-                        }
-                        Rule(R.string.rule_auto, R.string.rule_auto_hint, rules.autoMove) { change(rules.copy(autoMove = it)) }
-                    }
-                }
-                Hint(stringResource(R.string.setup_always))
+        SectionTitle(stringResource(R.string.setup_seats))
+        Hint(stringResource(R.string.setup_seats_hint))
+        Grid(rules.mode.colors, 2) { color, modifier ->
+            val name = NameRule().clean(names.getValue(color).text.toString())
+            Seat(rules.mode, color, name, color in setup.computers, modifier.testTag("seat-${color.name}")) { computer ->
+                setup = setup.copy(computers = if (computer) setup.computers + color else setup.computers - color)
             }
-            if (typing) return@Column
-            HorizontalDivider()
-            // With a game to continue, that is the main thing to do; a new one steps back.
-            val startButton = Modifier.widthIn(max = 600.dp).fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp).heightIn(min = 52.dp).testTag("start")
-            val shape = MaterialTheme.shapes.small
-            if (game.inProgress == null) {
-                Button(start, startButton, shape = shape) { Text(stringResource(R.string.setup_start)) }
+        }
+
+        // The fields are made only when someone asks for them.
+        val people = rules.mode.colors - setup.computers
+        if (people.isNotEmpty()) {
+            Expander(stringResource(R.string.setup_names_edit), null, editNames, { editNames = it }, Modifier.testTag("names"))
+            if (editNames) {
+                Hint(stringResource(R.string.setup_names_hint))
+                for (color in people) key(color) { NameField(color, names.getValue(color), last = color == people.last()) }
+            }
+        }
+    }
+    val out = @Composable { columns: Int ->
+        SectionTitle(stringResource(R.string.setup_out))
+        Grid(Rules.startChoices, columns, Modifier.selectableGroup()) { out, modifier ->
+            val text = when (out) {
+                0 -> R.string.out_classic
+                1 -> R.string.out_one
+                2 -> R.string.out_fast
+                else -> R.string.out_rush
+            }
+            Choice(stringResource(text), rules.tokensOut == out, { change(rules.copy(tokensOut = out)) }, modifier.testTag("out-$out"))
+        }
+    }
+    val house = @Composable {
+        Surface(shape = MaterialTheme.shapes.medium, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
+            Column {
+                Rule(R.string.rule_three_sixes, R.string.rule_three_sixes_hint, rules.threeSixes) { change(rules.copy(threeSixes = it)) }
+                HorizontalDivider()
+                Rule(R.string.rule_capture, R.string.rule_capture_hint, rules.captureToEnter) { change(rules.copy(captureToEnter = it)) }
+                HorizontalDivider()
+                if (rules.mode == Mode.TEAMS) {
+                    Rule(R.string.rule_carry_over, R.string.rule_carry_over_hint, rules.partnerCarryOver) { change(rules.copy(partnerCarryOver = it)) }
+                    HorizontalDivider()
+                }
+                Rule(R.string.rule_auto, R.string.rule_auto_hint, rules.autoMove) { change(rules.copy(autoMove = it)) }
+            }
+        }
+        Hint(stringResource(R.string.setup_always))
+    }
+    // With a game to continue, that is the main thing to do; a new one steps back.
+    val play = @Composable {
+        val button = Modifier.fillMaxWidth().padding(vertical = 12.dp).heightIn(min = 52.dp).testTag("start")
+        val shape = MaterialTheme.shapes.small
+        if (game.inProgress == null) {
+            Button(start, button, shape = shape) { Text(stringResource(R.string.setup_start)) }
+        } else {
+            OutlinedButton({ confirm = true }, button, shape = shape) { Text(stringResource(R.string.over_setup)) }
+        }
+    }
+
+    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        BoxWithConstraints(Modifier.safeDrawingPadding(), contentAlignment = Alignment.Center) {
+            if (maxWidth >= WIDE) {
+                val column = (minOf(maxWidth, LOBBY) - 64.dp) / 2
+                val columns = if (column >= FOUR_ACROSS && !largeText) 4 else 2
+                Row(
+                    Modifier.widthIn(max = LOBBY).fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(32.dp),
+                ) {
+                    Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = apart) {
+                        header()
+                        who(columns)
+                    }
+                    Column(Modifier.weight(1f)) {
+                        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = apart) {
+                            out(columns)
+                            SectionTitle(stringResource(R.string.setup_rules))
+                            house()
+                        }
+                        if (!typing) play()
+                    }
+                }
             } else {
-                OutlinedButton({ confirm = true }, startButton, shape = shape) { Text(stringResource(R.string.over_setup)) }
+                Column(Modifier.widthIn(max = 600.dp).fillMaxSize()) {
+                    Column(
+                        Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
+                        verticalArrangement = apart,
+                    ) {
+                        header()
+                        who(2)
+                        out(2)
+                        val on = listOfNotNull(rules.threeSixes, rules.captureToEnter, rules.partnerCarryOver.takeIf { rules.mode == Mode.TEAMS }, rules.autoMove)
+                        Expander(
+                            stringResource(R.string.setup_rules),
+                            stringResource(R.string.setup_rules_summary, on.count { it }.toString(), on.size.toString()),
+                            showRules, { showRules = it }, Modifier.padding(top = 8.dp).testTag("rules"),
+                        )
+                        if (showRules) house()
+                    }
+                    if (!typing) {
+                        HorizontalDivider()
+                        Box(Modifier.padding(horizontal = 16.dp)) { play() }
+                    }
+                }
             }
         }
     }
@@ -203,6 +271,18 @@ private fun ResumeCard(state: GameState, names: Map<LudoColor, String>, onPlay: 
                     modifier = Modifier.spokenAs(stringResource(R.string.setup_resume_text, mode, spokenName(state.turn, names))),
                 )
             }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                for (player in state.players) {
+                    val home = stringResource(R.string.setup_resume_home, spokenName(player.color, names), player.homeCount.toString())
+                    Row(
+                        Modifier.clearAndSetSemantics { contentDescription = home },
+                        horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        TokenBadge(player.color, Modifier.size(20.dp))
+                        Text("${player.homeCount}/${Board.TOKENS}", style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+            }
             Button(onClick = onPlay, shape = MaterialTheme.shapes.small, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("resume")) {
                 Text(stringResource(R.string.setup_resume_action))
             }
@@ -211,17 +291,20 @@ private fun ResumeCard(state: GameState, names: Map<LudoColor, String>, onPlay: 
 }
 
 @Composable
-private fun Seat(mode: Mode, color: LudoColor, computer: Boolean, modifier: Modifier, onChange: (Boolean) -> Unit) {
+private fun Seat(mode: Mode, color: LudoColor, name: String, computer: Boolean, modifier: Modifier, onChange: (Boolean) -> Unit) {
     val seat = seatName(mode, color, if (computer) PlayerKind.COMPUTER else PlayerKind.HUMAN)
+    val dye = LocalBoardColors.current[color].fill
     Surface(
-        checked = computer,
-        onCheckedChange = onChange,
+        checked = !computer,
+        onCheckedChange = { onChange(!it) },
         modifier = modifier.semantics {
             role = Role.Button
             stateDescription = seat
         },
         shape = MaterialTheme.shapes.medium,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        // A person's seat wears its colour, so who plays is seen at a glance; the word below says it too.
+        color = if (computer) MaterialTheme.colorScheme.surface else dye.copy(alpha = 0.14f).compositeOver(MaterialTheme.colorScheme.surface),
+        border = if (computer) BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant) else BorderStroke(2.dp, dye),
     ) {
         Row(
             Modifier.heightIn(min = 64.dp).padding(8.dp),
@@ -230,7 +313,14 @@ private fun Seat(mode: Mode, color: LudoColor, computer: Boolean, modifier: Modi
         ) {
             TokenBadge(color, Modifier.size(24.dp))
             Column {
-                Text(colorName(color), style = MaterialTheme.typography.bodyLarge)
+                // A wide name gets smaller, not shorter, as on its pad in the game.
+                val style = MaterialTheme.typography.bodyLarge
+                Text(
+                    if (computer || name.isEmpty()) colorName(color) else name,
+                    style = style,
+                    autoSize = TextAutoSize.StepBased(minFontSize = 6.sp, maxFontSize = style.fontSize, stepSize = 0.5.sp),
+                    maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
+                )
                 // Read as the state, not twice.
                 Box(Modifier.clearAndSetSemantics { }) {
                     Text(seat, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

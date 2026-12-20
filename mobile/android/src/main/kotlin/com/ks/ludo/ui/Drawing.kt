@@ -75,3 +75,19 @@ fun TokenBadge(color: LudoColor, modifier: Modifier = Modifier) {
     val colors = LocalBoardColors.current
     Canvas(modifier) { drawToken(color, center, size.minDimension / 2, colors) }
 }
+
+/** The game's crest: the star of a safe square with the four tokens around it. */
+@Composable
+fun Crest(modifier: Modifier = Modifier) {
+    val colors = LocalBoardColors.current
+    Canvas(modifier) {
+        val side = size.minDimension
+        drawStar(center, side * 0.24f, colors.mark)
+        for (color in LudoColor.entries) {
+            // Clockwise from the top left, as the yards lie on the board.
+            val right = color == LudoColor.GREEN || color == LudoColor.YELLOW
+            val low = color == LudoColor.YELLOW || color == LudoColor.BLUE
+            drawToken(color, Offset(side * if (right) 0.8f else 0.2f, side * if (low) 0.8f else 0.2f), side * 0.2f, colors)
+        }
+    }
+}

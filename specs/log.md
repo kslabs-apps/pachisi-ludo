@@ -1,3 +1,7 @@
+# 2026-12-20
+
+* **Pen, touch and the tablet**: taps of their own for pen and finger, a quicker pace, larger pads and board on a tablet, and the new first screen in two columns ([Screens](screens.md)); `LD-003`, `LD-004`; `QuickTapTest` in [Testing](testing.md).
+
 # 2026-12-18
 
 * **Sound and celebrations**: sounds made in code, a hiss on every capture, sparks for a token home, a celebration for the winner, a sound setting ([Screens](screens.md), [Constraints](constraints.md)); event and sound tests in [Testing](testing.md). The release workflow no longer runs the self-test on GitHub: it runs on real devices before the tag (owner, 2026-12-17).

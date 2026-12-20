@@ -11,11 +11,14 @@ The suite's design rules (`DESIGN.md` in KS-Suite) give the colours, spacing and
 
 ## Setup (first screen)
 
-A card to continue the game in progress, when there is one. Then players, seats (a tap switches between a person and the computer), own names, starting tokens, house rules, a short note of the rules that always hold, and **Start game** fixed at the bottom. With a game in progress that button is the quieter **New game** and asks first, because it replaces the saved one.
+The crest (the star of a safe square with the four tokens, drawn in code) beside the app's name. A card to continue the game in progress, when there is one, with how many tokens each player has home. Then players, seats (a tap switches between a person and the computer; a person's seat wears its colour, a computer's is plain), own names, starting tokens, house rules, a short note of the rules that always hold, and **Start game**, always in sight.
+
+- **From 760 dp wide** (a tablet both ways) two columns, at most 1040 dp together: who plays on the left, how they play and the start button on the right. Nothing has to be scrolled on an 11 inch tablet. Four choices stand side by side when a column has 440 dp and the text is below 1.3 times its size, else two by two.
+- **On a phone** one column, with the house rules folded into one line that says how many are on. With a game in progress that button is the quieter **New game** and asks first, because it replaces the saved one.
 
 ### Names
 
-- Under the seats an invitation, never a dialog: each seat of a person has a field for a name of their own, with the colour as its placeholder. Left empty, the colour stays the name. A computer's seat has no field; a name typed there before waits for the seat to go back to a person.
+- **Edit names** under the seats opens the fields, never a dialog; they are not made before. The seats show the names. Each seat of a person has a field for a name of their own, with the colour as its placeholder. Left empty, the colour stays the name. A computer's seat has no field; a name typed there before waits for the seat to go back to a person.
 - A name has at most 8 characters as a person counts them (`NameRule`): a Hindi syllable with its vowel signs and joined letters is one, an emoji is one, and neither is cut in half. What does not fit is left out, typed or pasted. Spaces are trimmed and collapsed; line breaks, control characters and characters that turn the direction of the text are dropped. Two players may have the same name.
 - The keyboard starts words with a capital letter; its action key goes to the next name and closes it after the last. While it is open the start button makes room for the field.
 - The name stands wherever the player is named: prompts and events, pads, places, the result, the card to continue. A screen reader hears name and colour ("Amit, Red"), because only the colour on the screen tells whose it is. Hindi sentences about a player are worded so that they fit a man and a woman.
@@ -23,9 +26,11 @@ A card to continue the game in progress, when there is one. Then players, seats 
 
 ## Game
 
-- The board is as large as the window allows. Each colour has a pad next to its yard, so people around the table find their own: name, seat, tokens home, and on its turn the die under the name. The whole pad rolls.
+- The board is as large as the window allows. Each colour has a pad next to its yard, so people around the table find their own: name, seat, tokens home, and on its turn the die under the name. The whole pad rolls. With a board of 560 dp or more the pads and the die (72 dp) are larger.
 - Under the board: what just happened, and who has to do what.
-- In a window wider than high the pads stand left and right of the board.
+- In a window wider than high the pads stand left and right of the board, each level with its own yard.
+- **Touch** (`ui/QuickTap.kt`): a pen counts the moment it touches, on the die and on a token. A finger counts at once on the die; on a token it counts when it lifts, may slide 24 dp, and means the place it came down on, so a palm or a swipe the system takes back plays nothing. Each finger is followed on its own, so a hand resting on the board blocks nobody. Where the screen has to scroll (large text on a small phone) taps are ordinary ones.
+- **Pace:** a roll 280 ms, a square 85 ms, 200 ms before the computer acts, 150 ms before a person's only move.
 - A token walks its squares; a captured one goes back when the other arrives. With Android's animations switched off it all happens at once.
 - The computer plays only while the app is in front. Back returns to setup; the game is saved.
 - **Sound and effects** (`sound/`, `ui/Celebration.kt`): a die rattle on each roll, a soft step on each square, a rising note when a token comes out and a bell on a star; a **snake's hiss** whenever a token cuts another (the person's or the computer's); a chime and a short burst of sparks on the home triangle when a token reaches home. The speaker button in the top bar turns sound on and off, the same setting as in Settings. Sound plays as game sound: the media volume sets it, and the phone on silent or vibrate plays none. The events come from the step the rules made (`GameEvents` in `:shared`), so the rules are untouched; the effects run beside the game and never delay a turn.

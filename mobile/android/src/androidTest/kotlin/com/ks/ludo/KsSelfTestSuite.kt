@@ -305,6 +305,7 @@ class KsSelfTestSuite {
         tap("seat-GREEN")
         tap("seat-YELLOW")
         tap("seat-BLUE")
+        tap("names")
         type("RED", "Alexandria")
         assertTrue("extra letters are left out", field("RED") == "Alexandr")
         compose.onNodeWithTag("name-RED").performImeAction()
@@ -333,6 +334,7 @@ class KsSelfTestSuite {
         prefs.edit().commit()
         launch(keep = true)
         assertText("Alexandr")
+        tap("names")
         assertEquals(listOf("Alexandr", "प्रिया", ""), listOf("RED", "GREEN", "YELLOW").map(::field))
         tap("resume")
         waitFor("the board") { shown("board") }
@@ -599,9 +601,14 @@ class KsSelfTestSuite {
             .putStringSet("computers", setOf("BLUE")).putStringSet("names", names).commit()
         launch(keep = true)
         audit(where + "setup", check)
+        // Also with the names and, where they are folded, the house rules open.
+        tap("names")
+        if (shown("rules")) tap("rules")
+        audit(where + "setup, all open", check)
         tap("resume")
         waitFor("the choice") { shown("token-0") }
         audit(where + "game", check)
+        if (where.startsWith("2560x1600") || where.startsWith("1600x2560")) onATablet(where)
         open(state(Mode.TWO, RED to listOf(57, 57, 57, 56), YELLOW to listOf(0, -1, -1, -1)), 1, names = names)
         roll()
         waitFor("the result") { compose.onAllNodes(isRoot()).fetchSemanticsNodes().size > 1 }
@@ -609,6 +616,20 @@ class KsSelfTestSuite {
         launch()
         openSettings()
         audit(where + "settings", check)
+    }
+
+    /** On a tablet the board takes the room there is, and each pad is level with its own yard. */
+    // issue: LD-004
+    private fun onATablet(where: String) {
+        fun place(tag: String) = compose.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val board = place("board")
+        for (color in LudoColor.entries) {
+            val pad = place("pad-${color.name}")
+            val low = color == LudoColor.YELLOW || color == BLUE
+            assertTrue("$where: the pad of $color is not beside its yard", if (low) pad.bottom > board.center.y else pad.top < board.center.y)
+        }
+        val window = compose.onAllNodes(isRoot()).fetchSemanticsNodes().first().boundsInRoot
+        if (window.height > window.width) assertTrue("$where: the board is ${board.width} of ${window.width}", board.width > window.width * 0.9f)
     }
 
     /** Nothing outside the window, squeezed, or cut off, on every window of the screen; then [check] on all texts. */

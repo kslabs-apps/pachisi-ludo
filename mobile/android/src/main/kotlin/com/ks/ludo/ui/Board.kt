@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -36,6 +37,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
@@ -136,6 +138,7 @@ fun BoardView(
     modifier: Modifier = Modifier,
     burst: LudoColor? = null,
     burstProgress: () -> Float = { 1f },
+    scrolls: Boolean = false,
 ) {
     val colors = LocalBoardColors.current
     val accent = MaterialTheme.colorScheme.primary
@@ -144,22 +147,19 @@ fun BoardView(
     val mover = state.movingColor
     val choose by rememberUpdatedState(onChoose)
 
+    var width by remember { mutableIntStateOf(0) }
+    val tap = { place: Offset ->
+        val at = place / (width / Board.SIZE.toFloat())
+        val token = tapped(at, mover, state.player(mover).tokens, choices, places)
+        if (token != null) choose(token)
+        token != null
+    }
+    val latest by rememberUpdatedState(tap)
+
     BoxWithConstraints(
-        modifier.pointerInput(choices, places) {
-            detectTapGestures { tap ->
-                val at = tap / (size.width / Board.SIZE.toFloat())
-                // Every yard token moves alike: a tap anywhere in the yard will do.
-                val inYard = (at - yards.getValue(mover)).let { it.x in 0f..6f && it.y in 0f..6f }
-                val tokens = state.player(mover).tokens
-                choices.minByOrNull { (places.getValue(mover to it).at - at).getDistance() }?.let { nearest ->
-                    val yard = choices.firstOrNull { tokens[it] == Position.YARD }
-                    when {
-                        inYard && yard != null -> choose(yard)
-                        (places.getValue(mover to nearest).at - at).getDistance() <= TAP_REACH -> choose(nearest)
-                    }
-                }
-            }
-        },
+        modifier.onSizeChanged { width = it.width }.then(
+            if (scrolls) Modifier.pointerInput(Unit) { detectTapGestures { latest(it) } } else Modifier.quickTap(onTap = tap),
+        ),
     ) {
         val cell = maxWidth / Board.SIZE
         Canvas(Modifier.fillMaxSize()) { drawBoard(colors, ground) }
@@ -184,6 +184,14 @@ fun BoardView(
             TokenButton(places.getValue(mover to token).at, cell, describe(token), Modifier.testTag("token-$token")) { choose(token) }
         }
     }
+}
+
+/** The token a tap at [at] (in cells) means, or null. Every yard token moves alike: anywhere in the yard will do. */
+internal fun tapped(at: Offset, mover: LudoColor, tokens: List<Int>, choices: List<Int>, places: Map<Pair<LudoColor, Int>, Spot>): Int? {
+    val inYard = (at - yards.getValue(mover)).let { it.x in 0f..6f && it.y in 0f..6f }
+    choices.firstOrNull { inYard && tokens[it] == Position.YARD }?.let { return it }
+    fun away(token: Int) = (places.getValue(mover to token).at - at).getDistance()
+    return choices.minByOrNull(::away)?.takeIf { away(it) <= TAP_REACH }
 }
 
 /** How far from a token a tap still counts, in cells. */
