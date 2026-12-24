@@ -57,5 +57,6 @@ jobs:
       test-tasks: ":shared:test :mobile:android:testDebugUnitTest"
       ci-workflow: "ci.yml"
       ci-tested: "android"
+      size-budgets: "specs/budgets.json"
       # No self-test here: it runs on real devices before the tag (owner, 2026-12-17; specs/testing.md).
     secrets: inherit
