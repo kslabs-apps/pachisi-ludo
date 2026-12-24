@@ -1,0 +1,12 @@
+{
+  "about": "Pachisi Ludo release artifact size budgets (KS-Suite specs/performance-budgets.md).",
+  "updated": "2026-12-24",
+  "budgets": {
+    "androidApk": 1761422
+  },
+  "sizes": {
+    "production v1.2.0": {
+      "androidApk": 1761422
+    }
+  }
+}
