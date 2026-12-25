@@ -5,7 +5,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -37,6 +36,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
@@ -44,7 +46,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -86,22 +88,7 @@ fun ThemeChooserDialog(
                 .fillMaxSize()
                 .background(Color.Black.copy(alpha = 0.56f))
                 .safeDrawingPadding()
-                .padding(16.dp)
-                .onKeyEvent { event ->
-                    if (event.type == KeyEventType.KeyUp) {
-                        when (event.key) {
-                            Key.DirectionLeft -> {
-                                preference.setBoard(BoardThemes.step(selectedBoard, -1))
-                                true
-                            }
-                            Key.DirectionRight -> {
-                                preference.setBoard(BoardThemes.step(selectedBoard, +1))
-                                true
-                            }
-                            else -> false
-                        }
-                    } else false
-                },
+                .padding(16.dp),
             contentAlignment = Alignment.Center,
         ) {
             val wide = maxWidth > 720.dp && maxWidth > maxHeight
@@ -180,9 +167,20 @@ private fun ChooserControls(
         color = scheme.onSurfaceVariant,
     )
 
-    // Large left/right cycling row with theme name & position count.
+    // Large left/right cycling row with theme name & position count. With a remote or a keyboard, left and right
+    // change the board only while this row has the focus; up and down leave it (LD-006).
+    val nextButton = remember { FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { nextButton.requestFocus() } }
     Row(
-        Modifier.fillMaxWidth(),
+        Modifier.fillMaxWidth().onPreviewKeyEvent { event ->
+            val delta = when (event.key) {
+                Key.DirectionLeft -> -1
+                Key.DirectionRight -> 1
+                else -> return@onPreviewKeyEvent false
+            }
+            if (event.type == KeyEventType.KeyDown) preference.setBoard(BoardThemes.step(preference.current, delta))
+            true
+        },
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -213,7 +211,7 @@ private fun ChooserControls(
         val nextDesc = stringResource(R.string.board_next)
         OutlinedButton(
             onClick = { preference.setBoard(BoardThemes.step(selectedBoard, +1)) },
-            modifier = Modifier.heightIn(min = 48.dp).testTag("theme-next")
+            modifier = Modifier.focusRequester(nextButton).heightIn(min = 48.dp).testTag("theme-next")
                 .semantics { contentDescription = nextDesc },
             shape = MaterialTheme.shapes.small,
         ) { Text("›", style = MaterialTheme.typography.titleLarge) }
@@ -242,11 +240,12 @@ private fun ChooserControls(
         for (entry in BoardThemes.all) {
             val isChosen = entry.id == selectedBoard.id
             val entryName = stringResource(entry.nameRes)
+            var focused by remember { mutableStateOf(false) }
             Surface(
                 modifier = Modifier
                     .size(48.dp)
                     .clip(RoundedCornerShape(10.dp))
-                    .focusable()
+                    .onFocusChanged { focused = it.isFocused }
                     .clickable(role = Role.Button) { preference.setBoard(entry) }
                     .semantics {
                         contentDescription = entryName
@@ -254,7 +253,11 @@ private fun ChooserControls(
                     }
                     .testTag("theme-swatch-${entry.id}"),
                 shape = RoundedCornerShape(10.dp),
-                border = if (isChosen) BorderStroke(3.dp, scheme.primary) else BorderStroke(1.dp, scheme.outlineVariant),
+                border = when {
+                    focused -> BorderStroke(4.dp, scheme.tertiary)
+                    isChosen -> BorderStroke(3.dp, scheme.primary)
+                    else -> BorderStroke(1.dp, scheme.outlineVariant)
+                },
                 color = entry.boardRim,
             ) {
                 Canvas(Modifier.fillMaxSize().padding(4.dp)) {
@@ -310,13 +313,15 @@ fun BoardThemePreview(theme: BoardTheme, bg: ResolvedBackground, modifier: Modif
                     modifier = Modifier.fillMaxSize().aspectRatio(1f),
                 )
                 Canvas(Modifier.fillMaxSize().aspectRatio(1f)) {
-                    val unit = size.width / Board.SIZE
-                    drawLifelikeToken(LudoColor.RED, Offset(2.1f, 2.1f) * unit, unit * 0.62f, theme)
-                    drawLifelikeToken(LudoColor.GREEN, Offset(11.1f, 2.1f) * unit, unit * 0.62f, theme)
-                    drawLifelikeToken(LudoColor.YELLOW, Offset(12.9f, 12.9f) * unit, unit * 0.62f, theme)
-                    drawLifelikeToken(LudoColor.BLUE, Offset(2.1f, 12.9f) * unit, unit * 0.62f, theme)
-                    drawLifelikeToken(LudoColor.RED, Offset(3.5f, 6.5f) * unit, unit * 0.56f, theme)
-                    drawLifelikeToken(LudoColor.GREEN, Offset(8.5f, 3.5f) * unit, unit * 0.56f, theme)
+                    // The same frame as the baked board.
+                    val pad = Offset(size.width, size.width) * FRAME_INSET_FRACTION
+                    val unit = (size.width - pad.x * 2f) / Board.SIZE
+                    drawLifelikeToken(LudoColor.RED, pad + Offset(2.1f, 2.1f) * unit, unit * 0.62f, theme)
+                    drawLifelikeToken(LudoColor.GREEN, pad + Offset(11.1f, 2.1f) * unit, unit * 0.62f, theme)
+                    drawLifelikeToken(LudoColor.YELLOW, pad + Offset(11.1f, 11.1f) * unit, unit * 0.62f, theme)
+                    drawLifelikeToken(LudoColor.BLUE, pad + Offset(2.1f, 11.1f) * unit, unit * 0.62f, theme)
+                    drawLifelikeToken(LudoColor.RED, pad + Offset(3.5f, 6.5f) * unit, unit * 0.56f, theme)
+                    drawLifelikeToken(LudoColor.GREEN, pad + Offset(8.5f, 3.5f) * unit, unit * 0.56f, theme)
                 }
             }
         }

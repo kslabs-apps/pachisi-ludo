@@ -70,7 +70,7 @@ internal val yards = mapOf(
 )
 
 /** Matches the bevelled outer frame inset baked by [bakeBoardBitmap]. */
-private const val FRAME_INSET_FRACTION = 0.016f
+internal const val FRAME_INSET_FRACTION = 0.016f
 
 /** A place on the board in cells, and how big a token is there (1 fills a square). */
 internal class Spot(val at: Offset, val scale: Float = 1f)

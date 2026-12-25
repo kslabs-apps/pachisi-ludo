@@ -62,8 +62,8 @@ object LifelikeMotion {
         if (captures.isEmpty()) return 0L
         if (reduceMotion) return CAPTURE_REDUCE_MOTION_MILLIS
         val maxSteps = captures.maxOf { (captureReturnPath(it).size - 1).coerceAtLeast(1) }
-        val scaled = 180L + maxSteps * 22L
-        return scaled.coerceIn(220L, CAPTURE_MAX_RETURN_MILLIS)
+        val scaled = 260L + maxSteps * 28L
+        return scaled.coerceIn(320L, CAPTURE_MAX_RETURN_MILLIS)
     }
 
     /** Smooth airborne arc height (0..1) within one hop between adjacent cells. */

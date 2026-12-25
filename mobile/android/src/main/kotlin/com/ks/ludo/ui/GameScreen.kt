@@ -89,14 +89,17 @@ import com.ks.ludo.engine.PlayerKind
 import com.ks.ludo.engine.Position
 import com.ks.ludo.sound.Sound
 import com.ks.ludo.sound.SoundPlayer
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-private const val ROLL_MILLIS = 290
-private const val STEP_MILLIS = 95
-private const val READ_MILLIS = 480L
-private const val THINK_MILLIS = 200L
-private const val ONLY_MOVE_MILLIS = 150L
+// The pace the eye follows easily (owner, 2026-12-25; the measures are in specs/screens.md, "Pace").
+private const val ROLL_MILLIS = 450
+private const val STEP_MILLIS = 210
+private const val ENTER_MILLIS = 320
+private const val READ_MILLIS = 650L
+private const val THINK_MILLIS = 450L
+private const val ONLY_MOVE_MILLIS = 350L
 private const val BURST_MILLIS = 650
 private const val CELEBRATION_MILLIS = 3400
 
@@ -125,6 +128,8 @@ fun GameScreen(
     val captureProgress = remember(shown?.id) { Animatable(if (settled) 1f else 0f) }
     val impactProgress = remember(shown?.id) { Animatable(1f) }
     var skipRequested by remember(shown?.id) { mutableStateOf(false) }
+    // The animation on the board now; a tap ends only this job, never the turn that waits for it (LD-005).
+    val playing = remember { arrayOfNulls<Job>(1) }
 
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val scope = rememberCoroutineScope()
@@ -133,6 +138,13 @@ fun GameScreen(
 
     // Turn light elapsed clock: runs ONLY up to 6 s after a turn/step, then stops completely (0% idle CPU).
     var turnElapsedMs by remember(state.turn, shown?.id) { mutableLongStateOf(0L) }
+    val lightHandoff = remember { Animatable(1f) }
+    val lit = if (!settled && step != null) step.player else state.turn
+    LaunchedEffect(lit) {
+        lightHandoff.snapTo(if (reduceMotion) 1f else 0f)
+        lightHandoff.animateTo(1f, tween(LifelikeMotion.TURN_HANDOFF_MILLIS.toInt(), easing = LinearEasing))
+    }
+    val light = { LifelikeMotion.turnLightIntensity(turnElapsedMs, reduceMotion) * lightHandoff.value }
     var prevTurnColor by remember { mutableStateOf<LudoColor?>(null) }
     LaunchedEffect(state.turn, shown?.id, reduceMotion, state.phase) {
         if (reduceMotion || state.phase == Phase.OVER) {
@@ -152,7 +164,8 @@ fun GameScreen(
     }
 
     // Plays optional gentle turn chime when control passes to a human seat.
-    LaunchedEffect(state.turn, state.phase) {
+    LaunchedEffect(state.turn, state.phase, settled) {
+        if (!settled) return@LaunchedEffect
         if (state.phase == Phase.ROLL && state.player(state.turn).kind == PlayerKind.HUMAN && prevTurnColor != null && prevTurnColor != state.turn) {
             sound.playYourTurn()
         }
@@ -167,7 +180,11 @@ fun GameScreen(
                 val millis = if (reduceMotion) {
                     LifelikeMotion.CAPTURE_REDUCE_MOTION_MILLIS.toInt()
                 } else {
-                    move?.let { (it.path.size - 1) * STEP_MILLIS } ?: ROLL_MILLIS
+                    when {
+                        move == null -> ROLL_MILLIS
+                        move.path.first() == Position.YARD -> ENTER_MILLIS
+                        else -> (move.path.size - 1) * STEP_MILLIS
+                    }
                 }
                 val events = GameEvents.of(shown.before, step)
                 if (move == null) {
@@ -176,37 +193,36 @@ fun GameScreen(
                 }
                 if (events.any { it is GameEvent.Entered }) sound.play(Sound.ENTER)
 
-                var landed = 0
-                progress.animateTo(1f, tween(millis, easing = LinearEasing)) {
-                    if (skipRequested) {
-                        scope.launch { progress.snapTo(1f) }
-                    } else if (!reduceMotion && move != null && move.path.first() != Position.YARD) {
-                        val now = (value * (move.path.size - 1) + 0.001f).toInt()
-                        if (now > landed) {
-                            sound.playHop(landed)
-                            landed = now
+                if (!skipRequested) launch {
+                    var landed = 0
+                    progress.animateTo(1f, tween(millis, easing = LinearEasing)) {
+                        if (!reduceMotion && move != null && move.path.first() != Position.YARD) {
+                            val now = (value * (move.path.size - 1) + 0.001f).toInt()
+                            if (now > landed) {
+                                sound.playHop(landed)
+                                landed = now
+                            }
                         }
                     }
-                }
 
-                // Capture moment: impact ring + knock sound/vibration + simultaneous run home (<= 0.9 s).
-                if (move != null && move.captured.isNotEmpty() && !skipRequested) {
-                    sound.play(Sound.HISS)
-                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                    if (!reduceMotion) {
-                        scope.launch {
-                            impactProgress.snapTo(0f)
-                            impactProgress.animateTo(1f, tween(220, easing = LinearEasing))
+                    // Capture moment: impact ring + knock sound/vibration + simultaneous run home (<= 0.9 s).
+                    if (move != null && move.captured.isNotEmpty()) {
+                        sound.play(Sound.HISS)
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        if (!reduceMotion) {
+                            launch {
+                                impactProgress.snapTo(0f)
+                                impactProgress.animateTo(1f, tween(220, easing = LinearEasing))
+                            }
+                            delay(LifelikeMotion.CAPTURE_IMPACT_MILLIS)
                         }
-                        delay(LifelikeMotion.CAPTURE_IMPACT_MILLIS)
-                    }
-                    if (!skipRequested) {
                         val runMs = LifelikeMotion.captureReturnDurationMs(move.captured, reduceMotion).toInt()
-                        captureProgress.animateTo(1f, tween(runMs, easing = LinearEasing)) {
-                            if (skipRequested) scope.launch { captureProgress.snapTo(1f) }
-                        }
+                        captureProgress.animateTo(1f, tween(runMs, easing = LinearEasing))
                     }
-                }
+                }.also { playing[0] = it }.join()
+                progress.snapTo(1f)
+                captureProgress.snapTo(1f)
+                impactProgress.snapTo(1f)
 
                 controller.settled = shown.id
                 settled = true
@@ -242,11 +258,7 @@ fun GameScreen(
     val skipAnimation = {
         if (!settled) {
             skipRequested = true
-            scope.launch {
-                progress.snapTo(1f)
-                captureProgress.snapTo(1f)
-                impactProgress.snapTo(1f)
-            }
+            playing[0]?.cancel()
         }
     }
 
@@ -331,7 +343,7 @@ fun GameScreen(
                         captureProgress = captureProgress::value,
                         impactProgress = impactProgress::value,
                         activeTurn = roller,
-                        turnLight = { LifelikeMotion.turnLightIntensity(turnElapsedMs, reduceMotion) },
+                        turnLight = light,
                         ringSpin = { (turnElapsedMs % 3000L) / 3000f },
                         reduceMotion = reduceMotion,
                         onSkipAnimation = skipAnimation,
@@ -356,7 +368,7 @@ fun GameScreen(
                             name = called(color),
                             spoken = spoken(color),
                             active = color == roller,
-                            turnLight = { LifelikeMotion.turnLightIntensity(turnElapsedMs, reduceMotion) },
+                            turnLight = light,
                             die = if (settled) state.die.takeIf { state.phase == Phase.MOVE } else step?.die,
                             rolling = if (!settled && step?.move == null) progress::value else null,
                             onRoll = if (human && state.phase == Phase.ROLL && color == state.turn) controller::roll else null,
