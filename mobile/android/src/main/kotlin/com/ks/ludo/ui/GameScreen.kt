@@ -48,6 +48,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -370,7 +371,7 @@ fun GameScreen(
                             active = color == roller,
                             turnLight = light,
                             die = if (settled) state.die.takeIf { state.phase == Phase.MOVE } else step?.die,
-                            rolling = if (!settled && step?.move == null) progress::value else null,
+                            rolling = if (!settled && step?.move == null && !reduceMotion) progress::value else null,
                             onRoll = if (human && state.phase == Phase.ROLL && color == state.turn) controller::roll else null,
                             dieSize = dieSize,
                             badgeSize = badgeSize,
@@ -490,14 +491,10 @@ private fun PlayerPad(
                 .then(if (scrolls) Modifier else Modifier.quickTap(press = true) { onRoll?.invoke(); onRoll != null })
                 .then(if (onRoll != null && !scrolls) Modifier.systemGestureExclusion() else Modifier)
                 .then(if (onRoll != null) Modifier.clickable(role = Role.Button, onClick = onRoll).testTag("roll") else Modifier)
+                // Soft turn light over the whole card, as on the home (read only while drawing).
+                .then(if (active) Modifier.drawBehind { drawRect(playerColor.copy(alpha = 0.16f * turnLight())) } else Modifier)
                 .padding(padPadding),
         ) {
-            if (active) {
-                // Soft active turn wash matching the board yard glow (read strictly in draw phase).
-                Canvas(Modifier.matchParentSize()) {
-                    drawRect(playerColor.copy(alpha = 0.16f * turnLight()))
-                }
-            }
             Column(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { contentDescription = description }) {
                 val style = if (dieSize >= 64.dp) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleSmall
                 val line = with(LocalDensity.current) { style.lineHeight.toDp() }
@@ -540,8 +537,6 @@ private fun PlayerPad(
             }
 
             if (active) {
-                val turn = rolling?.invoke() ?: 1f
-                val face = if (die == null) 5 else if (turn < 0.85f) (die + (turn * 7).toInt()) % 6 + 1 else die
                 val ready = onRoll != null
                 Row(
                     Modifier.align(Alignment.BottomEnd),
@@ -556,16 +551,15 @@ private fun PlayerPad(
                     Canvas(
                         Modifier
                             .size(dieSize)
-                            .rotate(if (rolling == null) 0f else turn * 360f)
                             .semantics { dieText?.let { contentDescription = it } },
                     ) {
                         drawLifelikeDie(
-                            pips = face,
+                            pips = die ?: 5,
                             theme = boardTheme,
                             ready = ready,
                             accent = scheme.primary,
                             onAccent = scheme.onPrimary,
-                            tumbleProgress = if (rolling != null) turn else null,
+                            tumble = rolling?.invoke() ?: 1f,
                         )
                     }
                     if (!arrowPointsRight) {

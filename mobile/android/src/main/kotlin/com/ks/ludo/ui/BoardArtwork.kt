@@ -626,66 +626,6 @@ private fun androidDiamondPath(cx: Float, cy: Float, r: Float): AndroidPath = An
     moveTo(cx, cy - r); lineTo(cx + r, cy); lineTo(cx, cy + r); lineTo(cx - r, cy); close()
 }
 
-/**
- * Draws a tactile 3D-shaded cube die with drop shadow, bevelled rim, specular highlight, and crisp pips.
- */
-fun DrawScope.drawLifelikeDie(
-    pips: Int,
-    theme: BoardTheme,
-    ready: Boolean,
-    accent: Color,
-    onAccent: Color,
-    tumbleProgress: Float? = null,
-) {
-    val side = size.minDimension
-    val bounce = if (tumbleProgress != null) 1f + sin(PI * tumbleProgress).toFloat() * 0.14f else 1f
-    val face = if (ready) accent else theme.diceFace
-    val ink = if (ready) onAccent else theme.diceInk
-    val rim = if (ready) darken(accent, 0.22f) else theme.diceRim
-    val line = side * 0.06f
-
-    withTransform({
-        scale(bounce, bounce, center)
-    }) {
-        // Drop shadow under cube.
-        drawRoundRect(
-            Color.Black.copy(alpha = 0.28f),
-            Offset(side * 0.06f, side * 0.10f),
-            Size(side * 0.92f, side * 0.90f),
-            CornerRadius(side * 0.22f),
-        )
-        // Raised rim bevel.
-        drawRoundRect(
-            Brush.linearGradient(listOf(lighten(rim, 0.26f), darken(rim, 0.18f))),
-            Offset(0f, 0f),
-            Size(side * 0.96f, side * 0.96f),
-            CornerRadius(side * 0.22f),
-        )
-        // Rounded ivory/accent face.
-        val faceSize = side * 0.96f - 2f * line
-        drawRoundRect(
-            Brush.linearGradient(listOf(lighten(face, 0.12f), darken(face, 0.06f)), Offset(line, line), Offset(side, side)),
-            Offset(line, line),
-            Size(faceSize, faceSize),
-            CornerRadius(side * 0.17f),
-        )
-        val lo = line + faceSize * 0.25f
-        val mid = line + faceSize * 0.50f
-        val hi = line + faceSize * 0.75f
-        val dots = buildList {
-            if (pips % 2 == 1) add(Offset(mid, mid))
-            if (pips >= 2) { add(Offset(lo, lo)); add(Offset(hi, hi)) }
-            if (pips >= 4) { add(Offset(hi, lo)); add(Offset(lo, hi)) }
-            if (pips == 6) { add(Offset(lo, mid)); add(Offset(hi, mid)) }
-        }
-        val pipR = faceSize * 0.095f
-        for (dot in dots) {
-            drawCircle(Color.Black.copy(alpha = 0.22f), pipR, dot + Offset(0f, pipR * 0.18f))
-            drawCircle(ink, pipR, dot)
-        }
-    }
-}
-
 /** Calm triangular turn pointer pointing toward the active corner's die. */
 fun DrawScope.drawTurnArrow(color: Color, pointLeft: Boolean) {
     val w = size.width

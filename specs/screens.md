@@ -7,7 +7,7 @@ tags: [design, ui, accessibility, hindi, theme]
 
 # Screens
 
-The suite's design rules (`DESIGN.md` in KS-Suite) give the colours, spacing and type. The board has its own colours: cloth dyed red, green, yellow and blue on an ivory ground, or on a dark one.
+The suite's design rules (`DESIGN.md` in KS-Suite) give the colours, spacing and type. The board has its own colours, chosen by the player: Cloth (default), Wood or one of 17 themes; every one keeps red, green, yellow and blue in the same corners.
 
 ## Setup (first screen)
 
@@ -31,10 +31,13 @@ The crest (the star of a safe square with the four tokens, drawn in code) beside
 - Under the board: what just happened, and who has to do what.
 - In a window wider than high the pads stand left and right of the board, each level with its own yard.
 - **Touch** (`ui/QuickTap.kt`): a pen counts the moment it touches, on the die and on a token. A finger counts at once on the die; on a token it counts when it lifts, may slide 24 dp, and means the place it came down on, so a palm or a swipe the system takes back plays nothing. Each finger is followed on its own, so a hand resting on the board blocks nobody. Where the screen has to scroll (large text on a small phone) taps are ordinary ones.
-- **Pace:** a roll 280 ms, a square 85 ms, 200 ms before the computer acts, 150 ms before a person's only move.
-- A token walks its squares; a captured one goes back when the other arrives. With Android's animations switched off it all happens at once.
+- **Pace** (owner, 2026-12-25: normal, easy for the eye; measured against Ludo King in a film of 60 pictures a second): a roll 450 ms (there about 400), a square 210 ms (there about 210), a token coming out 320 ms, a captured token runs home in 320 to 900 ms, 650 ms to read a roll nobody can use, 450 ms before the computer acts, 350 ms before a person's only move. A tap on the board during any of these skips to its end; the turn always goes on (`LD-005`).
+- A token hops from square to square; a captured one runs back along its path when the other arrives. The game's state is saved before anything moves. With Android's animations switched off it all happens at once.
 - The computer plays only while the app is in front. Back returns to setup; the game is saved.
 - **Sound and effects** (`sound/`, `ui/Celebration.kt`): a die rattle on each roll, a soft step on each square, a rising note when a token comes out and a bell on a star; a **snake's hiss** whenever a token cuts another (the person's or the computer's); a chime and a short burst of sparks on the home triangle when a token reaches home. The speaker button in the top bar turns sound on and off, the same setting as in Settings. Sound plays as game sound: the media volume sets it, and the phone on silent or vibrate plays none. The events come from the step the rules made (`GameEvents` in `:shared`), so the rules are untouched; the effects run beside the game and never delay a turn.
+
+- **Board and theme:** the button in the top bar (also on the first screen and in Settings) opens the chooser with a live preview; it can be changed in the middle of a game. With a TV remote or keyboard, left and right change the board while its row has the focus; up and down go on to the background and the small pictures (`LD-006`).
+- **Whose turn:** the home of the player whose turn it is glows softly for 6 seconds and then stays lit without moving; the die lies on that player's pad with an arrow.
 
 ## Result
 
@@ -46,7 +49,7 @@ Language, theme and sound (drop-downs, each with its label above the field), **U
 
 ## Artwork
 
-Drawn in `ui/Drawing.kt` and `ui/Board.kt`. Safe squares carry an eight-pointed star made of two squares, yards a stitched border. Tokens share a square side by side and never cover each other (`AppUnitTest`). The launcher icon is the cross of the board with the star; a DEV build has stripes behind it.
+Drawn in `ui/Drawing.kt`, `ui/Board.kt`, `ui/BoardArtwork.kt` (the board, baked once into one picture), `ui/TokenArtwork.kt` and `ui/DieArtwork.kt`. The die is a real cube turned in space with our own arithmetic; a 3D engine was looked at and left out, because it is larger than the whole app. 19 boards and 3 backgrounds are entries in `ui/BoardThemes.kt`. Safe squares carry an eight-pointed star made of two squares, yards a stitched border. Tokens share a square side by side and never cover each other (`AppUnitTest`). The launcher icon is the cross of the board with the star; a DEV build has stripes behind it.
 
 ## Accessibility
 

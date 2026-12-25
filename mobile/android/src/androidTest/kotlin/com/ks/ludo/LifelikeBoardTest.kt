@@ -146,6 +146,32 @@ class LifelikeBoardTest {
         picture("chooser")
     }
 
+    /** The die on its way, every 50 ms, and a capture on its way: to look at by eye. */
+    @Test
+    fun motionPictures() {
+        val folder = File(app.getExternalFilesDir(null), "aiDevTest").apply { deleteRecursively(); mkdirs() }
+        fun picture(name: String) =
+            File(folder, "$name.png").outputStream().use { instrumentation.uiAutomation.takeScreenshot().compress(Bitmap.CompressFormat.PNG, 100, it) }
+        open(state(listOf(1, 20, -1, -1), listOf(29, -1, -1, -1)), 2)
+        waitFor("the die") { shown("roll") }
+        Thread.sleep(900)
+        compose.mainClock.autoAdvance = false
+        picture("die-000")
+        click("roll")
+        for (step in 1..10) {
+            compose.mainClock.advanceTimeBy(48)
+            Thread.sleep(60)
+            picture("die-%03d".format(step * 50))
+        }
+        waitFor("the choice") { shown("token-0") }
+        click("token-0")
+        for (step in 1..16) {
+            compose.mainClock.advanceTimeBy(96)
+            Thread.sleep(60)
+            picture("move-%04d".format(step * 100))
+        }
+    }
+
     private fun state(red: List<Int>, yellow: List<Int>, computer: Boolean = false): GameState =
         Ludo.newGame(Rules(Mode.TWO), if (computer) setOf(LudoColor.YELLOW) else emptySet()).let { new ->
             new.copy(players = new.players.map { it.copy(tokens = if (it.color == LudoColor.RED) red else yellow) })
