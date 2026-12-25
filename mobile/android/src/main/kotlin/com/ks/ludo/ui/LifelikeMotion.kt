@@ -153,11 +153,13 @@ fun computeResponsiveMetrics(widthDp: Float, heightDp: Float, fontScale: Float =
     fun fit(side: Float, sideDie: Boolean) = chromeFor(side, margin, wide = false, sideDie).let { it.copy(chromeDp = rest + 2 * padHeight(it, font, sideDie)) }
     val full = safeW - margin * 2f
     val least = min(full, maxOf(200f, full * 0.62f))
+    // Large text needs the whole width of a pad for a name: the die stays under it, and a small phone scrolls.
+    val beside = fontScale < 1.3f
     fit(full, sideDie = false).let { if (it.boardSideDp + it.chromeDp <= safeH) return it }
     var side = full
     while (side > least) {
-        fit(side, sideDie = true).let { if (it.boardSideDp + it.chromeDp <= safeH) return it }
+        fit(side, sideDie = beside).let { if (it.boardSideDp + it.chromeDp <= safeH) return it }
         side -= 4f
     }
-    return fit(least, sideDie = true)
+    return if (beside) fit(least, sideDie = true) else fit(maxOf(least, min(full, safeH * 0.6f)), sideDie = false)
 }

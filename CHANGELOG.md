@@ -3,6 +3,7 @@
 ## 1.3.0 · not released
 
 - **19 boards to choose from:** Cloth, Wood and 17 themes such as Diwali, Forest, Sea, Space and Himalaya, each with its own tokens and die. Change the board at any time, even in the middle of a game. All are free.
+- **A new first page:** your board as the picture, who plays, and Start. The rules wait behind one line.
 - **A die that really rolls:** it tumbles over the table and comes to rest on your number.
 - **Your speed:** Normal, 1.5x or 2x, with the button at the top of the game or in Settings.
 - **New sounds:** wooden dice and taps, and warm notes for a token out, a star, a token home and the win.

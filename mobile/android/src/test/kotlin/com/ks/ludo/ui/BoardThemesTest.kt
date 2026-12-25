@@ -51,4 +51,13 @@ class BoardThemesTest {
         assertEquals(BoardBgMode.CLOTH, BoardBgMode.fromId("cloth"))
         assertEquals(BoardBgMode.WOOD, BoardBgMode.fromId("wood"))
     }
+
+    @Test fun `every board has its own motif, and the background follows the choice`() {
+        assertEquals(BoardThemes.all.size, BoardThemes.all.map { it.motif }.toSet().size)
+        for (board in BoardThemes.all) {
+            assertEquals(board.motif, BoardThemes.resolveBackground(board, BoardBgMode.MATCH_BOARD).pattern)
+            assertEquals(BoardThemes.CLOTH.motif, BoardThemes.resolveBackground(board, BoardBgMode.CLOTH).pattern)
+            assertEquals(BoardThemes.WOOD.motif, BoardThemes.resolveBackground(board, BoardBgMode.WOOD).pattern)
+        }
+    }
 }

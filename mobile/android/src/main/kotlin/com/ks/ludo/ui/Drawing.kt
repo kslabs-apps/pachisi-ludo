@@ -1,7 +1,6 @@
 package com.ks.ludo.ui
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -10,7 +9,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.unit.dp
 import com.ks.ludo.engine.LudoColor
 import kotlin.math.PI
 import kotlin.math.cos
@@ -76,35 +74,4 @@ fun DrawScope.drawDie(pips: Int, face: Color, ink: Color, rim: Color) {
 fun TokenBadge(color: LudoColor, modifier: Modifier = Modifier) {
     val colors = LocalBoardColors.current
     Canvas(modifier) { drawToken(color, center, size.minDimension / 2, colors) }
-}
-
-/** The game's crest: the star of a safe square with the four tokens around it. */
-@Composable
-fun Crest(modifier: Modifier = Modifier) {
-    val colors = LocalBoardColors.current
-    Canvas(modifier) {
-        val side = size.minDimension
-        drawStar(center, side * 0.24f, colors.mark)
-        for (color in LudoColor.entries) {
-            // Clockwise from the top left, as the yards lie on the board.
-            val right = color == LudoColor.GREEN || color == LudoColor.YELLOW
-            val low = color == LudoColor.YELLOW || color == LudoColor.BLUE
-            drawToken(color, Offset(side * if (right) 0.8f else 0.2f, side * if (low) 0.8f else 0.2f), side * 0.2f, colors)
-        }
-    }
-}
-
-/** A narrow woven edge: stitches of the four dyes, in the order of play. */
-@Composable
-fun WovenEdge(modifier: Modifier = Modifier) {
-    val colors = LocalBoardColors.current
-    Canvas(modifier.height(3.dp)) {
-        val count = (size.width / 28.dp.toPx()).toInt().coerceAtLeast(1) / LudoColor.entries.size * LudoColor.entries.size
-        val step = size.width / count.coerceAtLeast(1)
-        val gap = 4.dp.toPx()
-        for (i in 0 until count) {
-            val dye = colors[LudoColor.entries[i % LudoColor.entries.size]].fill
-            drawRoundRect(dye, Offset(i * step + gap / 2, 0f), Size(step - gap, size.height), CornerRadius(size.height / 2))
-        }
-    }
 }

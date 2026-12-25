@@ -40,6 +40,7 @@ import com.ks.ludo.engine.PlayerKind
 import com.ks.ludo.engine.Position
 import com.ks.ludo.engine.Rules
 import com.ks.ludo.engine.SavedGame
+import com.ks.ludo.ui.GameSpeed
 import com.ks.utility.appupdate.ui.UpdateTags
 import com.ks.utility.selftest.Box
 import com.ks.utility.selftest.LayoutAudit
@@ -103,6 +104,8 @@ class KsSelfTestSuite {
         shell("svc power stayon true")
         shell("input keyevent KEYCODE_WAKEUP")
         startedAt = SystemClock.uptimeMillis()
+        // Twice as fast: the pace itself is checked by LifelikeBoardTest, and this run has 240 s for everything.
+        instrumentation.runOnMainSync { app.speed.set(GameSpeed.FASTEST) }
         val watchdog = watchdog { current }
         try {
             step("permissions.updates-only", ::permissions)

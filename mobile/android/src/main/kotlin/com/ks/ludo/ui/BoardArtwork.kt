@@ -5,12 +5,13 @@ import android.graphics.Canvas as AndroidCanvas
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path as AndroidPath
-import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.withClip
 import androidx.core.graphics.withRotation
+import androidx.core.graphics.withScale
+import androidx.core.graphics.withTranslation
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -25,16 +26,17 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.ImageShader
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.ShaderBrush
+import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.platform.LocalDensity
 import com.ks.ludo.engine.Board
 import com.ks.ludo.engine.LudoColor
 import com.ks.ludo.engine.Position
@@ -43,73 +45,42 @@ import kotlinx.coroutines.withContext
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
-import kotlin.random.Random
 
 /** Cap baked bitmap width so phones stay light while a 12.1" tablet (~1850 px) stays razor-sharp. */
 internal const val MAX_BOARD_BITMAP_PX = 2048
 private const val BG_TILE_PX = 256
+private const val FIELD_GRAIN = 0.42f
+private const val TRAY_WASH = 0.66f
+private const val BG_WASH = 0.85f
 
 /**
- * Repeats a subtle, cohesive board-motif background tile across any aspect ratio without stretching
- * (Spec 18 §2c layer a). Only one small tile bitmap is kept in memory.
+ * Repeats the board's own quiet background tile over any shape without stretching (Spec 18 §2c layer a).
+ * The tile is baked at the size it is shown, and only one is in memory.
  */
 @Composable
 fun ThemeBackground(bg: ResolvedBackground, modifier: Modifier = Modifier) {
-    var tile by remember { mutableStateOf<ImageBitmap?>(null) }
-    LaunchedEffect(bg.id) {
-        tile = withContext(Dispatchers.Default) { bakeBackgroundTile(bg, BG_TILE_PX).asImageBitmap() }
-    }
-    Canvas(modifier.fillMaxSize()) {
-        drawRect(bg.base)
-        val image = tile ?: return@Canvas
-        val step = (image.width * (density / 2f).coerceIn(0.85f, 1.35f)).toInt().coerceAtLeast(160)
-        var y = 0
-        while (y < size.height) {
-            var x = 0
-            while (x < size.width) {
-                drawImage(image, dstOffset = IntOffset(x, y), dstSize = IntSize(step, step))
-                x += step
-            }
-            y += step
+    val tilePx = (BG_TILE_PX * (LocalDensity.current.density / 2f).coerceIn(0.85f, 1.5f)).toInt()
+    var tile by remember { mutableStateOf<ShaderBrush?>(null) }
+    LaunchedEffect(bg.id, tilePx) {
+        tile = withContext(Dispatchers.Default) {
+            ShaderBrush(ImageShader(bakeBackgroundTile(bg, tilePx).asImageBitmap(), TileMode.Repeated, TileMode.Repeated))
         }
     }
+    Canvas(modifier.fillMaxSize()) { tile?.let { drawRect(it) } ?: drawRect(bg.base) }
 }
 
-/**
- * Bakes the seamless background tile off the main thread. Zero `if (theme.id == ...)` checks —
- * uses only [ResolvedBackground.surface], [ResolvedBackground.base], and [ResolvedBackground.motif].
- */
+/** Bakes the seamless background tile off the main thread, from the data in [bg] only. */
 fun bakeBackgroundTile(bg: ResolvedBackground, tilePx: Int = BG_TILE_PX): Bitmap {
     val bmp = createBitmap(tilePx, tilePx)
     val c = AndroidCanvas(bmp)
-    val p = Paint(Paint.ANTI_ALIAS_FLAG)
     val s = tilePx.toFloat()
-
     c.drawColor(bg.base.toArgb())
-    drawSurfaceGrain(c, s, s, bg.surface, bg.base, seed = 41)
-
-    // Subtle tilted board-motif repeat (four-square crest + soft diamond stars) at low contrast.
-    p.style = Paint.Style.STROKE
-    p.strokeWidth = s * 0.014f
-    p.color = bg.motif.copy(alpha = 0.42f).toArgb()
-    val centres = listOf(Offset(s * 0.25f, s * 0.25f), Offset(s * 0.75f, s * 0.75f))
-    for (at in centres) {
-        c.withRotation(18f, at.x, at.y) {
-            val half = s * 0.115f
-            val r = RectF(at.x - half, at.y - half, at.x + half, at.y + half)
-            drawRoundRect(r, s * 0.025f, s * 0.025f, p)
-            drawLine(at.x, at.y - half, at.x, at.y + half, p)
-            drawLine(at.x - half, at.y, at.x + half, at.y, p)
-            drawCircle(at.x, at.y, s * 0.032f, p)
-        }
-    }
-    p.style = Paint.Style.FILL
-    p.color = bg.motif.copy(alpha = 0.30f).toArgb()
-    val diamonds = listOf(Offset(s * 0.75f, s * 0.25f), Offset(s * 0.25f, s * 0.75f))
-    for (at in diamonds) {
-        val d = androidDiamondPath(at.x, at.y, s * 0.065f)
-        c.drawPath(d, p)
-    }
+    val brush = Brushwork(c)
+    c.withScale(s / 4f, s / 4f) { brush.backgroundFigures(bg.pattern) }
+    // A wash of the ground colour makes the figures quiet, without a second layer.
+    c.drawColor(bg.base.copy(alpha = BG_WASH).toArgb())
+    Grain(bg.surface, s, 1).lay(0.7f) { c.drawRect(0f, 0f, s, s, it) }
+    if (bg.surface == SurfaceKind.MARBLE) c.withScale(s, s) { brush.veins(WHITE) }
     return bmp
 }
 
@@ -128,22 +99,17 @@ fun bakeBoardBitmap(theme: BoardTheme, rawSizePx: Int): Bitmap {
     val inner = s - pad * 2f
     val unit = inner / Board.SIZE
 
-    // 1. Raised bevelled outer frame with top-left warm light & bottom-right shadow.
-    val frameRect = RectF(0f, 0f, s, s)
-    val corner = s * 0.034f
-    p.style = Paint.Style.FILL
-    p.shader = LinearGradient(
-        0f, 0f, s, s,
-        theme.boardRimLight.toArgb(),
-        theme.boardRimShadow.toArgb(),
-        Shader.TileMode.CLAMP,
-    )
-    c.drawRoundRect(frameRect, corner, corner, p)
-    p.shader = null
+    val brush = Brushwork(c)
+    val grain = Grain(theme.surface, inner / 2f, 2)
 
-    val faceRect = RectF(pad * 0.52f, pad * 0.52f, s - pad * 0.52f, s - pad * 0.52f)
+    // 1. Raised frame of the theme's material, lit from the top left.
+    val corner = s * 0.034f
+    p.shader = LinearGradient(0f, 0f, s, s, theme.boardRimLight.toArgb(), theme.boardRimShadow.toArgb(), Shader.TileMode.CLAMP)
+    c.drawRoundRect(RectF(0f, 0f, s, s), corner, corner, p)
+    p.shader = null
     p.color = theme.boardRim.toArgb()
-    c.drawRoundRect(faceRect, corner * 0.85f, corner * 0.85f, p)
+    c.drawRoundRect(RectF(pad * 0.1f, pad * 0.1f, s - pad * 0.06f, s - pad * 0.06f), corner * 0.95f, corner * 0.95f, p)
+    c.withScale(pad, pad) { brush.boardEdge(theme, s / pad) }
 
     // Clip playable board area.
     val boardRect = RectF(pad, pad, s - pad, s - pad)
@@ -154,7 +120,8 @@ fun bakeBoardBitmap(theme: BoardTheme, rawSizePx: Int): Bitmap {
     // Base board fill + material grain.
     p.color = theme.colors.cell.toArgb()
     c.drawRect(0f, 0f, inner, inner, p)
-    drawSurfaceGrain(c, inner, inner, theme.surface, theme.colors.cell, seed = theme.id.hashCode())
+    grain.lay(FIELD_GRAIN) { c.drawRect(0f, 0f, inner, inner, it) }
+    if (theme.surface == SurfaceKind.MARBLE) c.withScale(inner, inner) { brush.veins(theme.colors.ink.toArgb()) }
 
     // 2. Four corner yards with theme motif and crisp recessed inner token beds.
     val yardCorners = listOf(
@@ -169,25 +136,56 @@ fun bakeBoardBitmap(theme: BoardTheme, rawSizePx: Int): Bitmap {
         val oy = cornerCell.y * unit
         val yardRect = RectF(ox + unit * 0.08f, oy + unit * 0.08f, ox + unit * 5.92f, oy + unit * 5.92f)
 
-        // Yard dyed base with subtle top-left directional lighting.
+        // The dyed home stands a little above the board, in the board's own material.
+        val round = unit * 0.42f
+        p.color = Color.Black.copy(alpha = 0.22f).toArgb()
+        c.drawRoundRect(RectF(yardRect.left + unit * 0.05f, yardRect.top + unit * 0.06f, yardRect.right + unit * 0.05f, yardRect.bottom + unit * 0.06f), round, round, p)
+        p.color = WHITE // a shader is thinned by the paint's own alpha
         p.shader = LinearGradient(
             yardRect.left, yardRect.top, yardRect.right, yardRect.bottom,
             lighten(dye.fill, 0.14f).toArgb(),
-            darken(dye.fill, 0.12f).toArgb(),
+            darken(dye.fill, 0.05f).toArgb(),
             Shader.TileMode.CLAMP,
         )
-        c.drawRoundRect(yardRect, unit * 0.42f, unit * 0.42f, p)
+        c.drawRoundRect(yardRect, round, round, p)
         p.shader = null
+        grain.lay(1f) { c.drawRoundRect(yardRect, round, round, it) }
 
-        drawYardMotif(c, ox, oy, unit, dye, theme)
+        val yard = Yard(theme, dye, color)
+        val yardClip = AndroidPath().apply { addRoundRect(yardRect, round, round, AndroidPath.Direction.CW) }
+        c.withClip(yardClip) {
+            translate(ox, oy)
+            scale(unit, unit)
+            brush.yardBand(theme.motif, yard)
+        }
+        p.style = Paint.Style.STROKE
+        p.strokeWidth = (unit * 0.05f).coerceAtLeast(1f)
+        p.shader = LinearGradient(
+            yardRect.left, yardRect.top, yardRect.right, yardRect.bottom,
+            Color.White.copy(alpha = 0.5f).toArgb(), Color.Black.copy(alpha = 0.35f).toArgb(), Shader.TileMode.CLAMP,
+        )
+        c.drawRoundRect(yardRect, round, round, p)
+        p.shader = null
+        p.style = Paint.Style.FILL
 
-        // Inner bright tray for the four resting tokens with soft recessed bevel.
+        // Inner bright tray for the four resting tokens, sunk into the home.
         val trayRect = RectF(ox + unit * 0.96f, oy + unit * 0.96f, ox + unit * 5.04f, oy + unit * 5.04f)
-        p.color = darken(dye.fill, 0.28f).copy(alpha = 0.28f).toArgb()
-        c.drawRoundRect(RectF(trayRect.left, trayRect.top + unit * 0.05f, trayRect.right, trayRect.bottom + unit * 0.05f), unit * 0.36f, unit * 0.36f, p)
+        val trayRound = unit * 0.36f
+        p.color = darken(dye.fill, 0.45f).toArgb()
+        c.drawRoundRect(RectF(trayRect.left - unit * 0.05f, trayRect.top - unit * 0.05f, trayRect.right + unit * 0.03f, trayRect.bottom + unit * 0.03f), trayRound, trayRound, p)
         p.color = theme.colors.cell.toArgb()
-        c.drawRoundRect(trayRect, unit * 0.36f, unit * 0.36f, p)
-        drawTrayBevel(c, trayRect, unit * 0.36f, theme.cellRecess, unit)
+        c.drawRoundRect(trayRect, trayRound, trayRound, p)
+        c.withTranslation(ox, oy) {
+            scale(unit, unit)
+            brush.at(3f, 3f, 0.95f) { brush.emblem(theme.motif, 0) }
+            brush.dot(3f, 3f, 0.75f, theme.colors.cell.copy(alpha = TRAY_WASH).toArgb())
+        }
+        grain.lay(FIELD_GRAIN) { c.drawRoundRect(trayRect, trayRound, trayRound, it) }
+        drawTrayBevel(c, trayRect, trayRound, theme.cellRecess, unit)
+        c.withTranslation(ox, oy) {
+            scale(unit, unit)
+            brush.yardCorners(theme.motif, yard)
+        }
 
         // Four token circles.
         val ringStroke = (unit * 0.08f).coerceAtLeast(1.5f)
@@ -222,9 +220,6 @@ fun bakeBoardBitmap(theme: BoardTheme, rawSizePx: Int): Bitmap {
             )
             c.drawRect(rect, p)
             p.shader = null
-        } else {
-            p.color = theme.colors.cell.toArgb()
-            c.drawRect(rect, p)
         }
         drawCellRecess(c, rect, theme.cellRecess, unit)
 
@@ -306,253 +301,20 @@ fun bakeBoardBitmap(theme: BoardTheme, rawSizePx: Int): Bitmap {
         c.drawPath(tri, p)
     }
     // Small jewel button at the exact middle.
+    brush.ball(cx, cy, unit * 0.25f, theme.cornerOrnament.toArgb())
+
+    // Soft light over the whole face, from the top left.
     p.style = Paint.Style.FILL
-    p.color = theme.cornerOrnament.toArgb()
-    c.drawCircle(cx, cy, unit * 0.24f, p)
-    p.style = Paint.Style.STROKE
-    p.strokeWidth = (unit * 0.05f).coerceAtLeast(1f)
-    p.color = theme.colors.thread.toArgb()
-    c.drawCircle(cx, cy, unit * 0.24f, p)
+    p.shader = LinearGradient(
+        0f, 0f, inner, inner,
+        intArrayOf(Color.White.copy(alpha = 0.12f).toArgb(), Color.Transparent.toArgb(), Color.Black.copy(alpha = 0.05f).toArgb()),
+        floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP,
+    )
+    c.drawRect(0f, 0f, inner, inner, p)
+    p.shader = null
     }
-
-    // Inner bevel stroke separating frame and board face.
-    p.style = Paint.Style.STROKE
-    p.strokeWidth = (s * 0.006f).coerceAtLeast(1f)
-    p.color = Color.Black.copy(alpha = 0.28f).toArgb()
-    c.drawRoundRect(boardRect, corner * 0.7f, corner * 0.7f, p)
-
-    // Subtle brass/snow/lamp corner studs pinned to the outer frame (layer c).
-    drawFrameOrnaments(c, s, pad, theme)
 
     return bmp
-}
-
-private fun drawSurfaceGrain(c: AndroidCanvas, w: Float, h: Float, surface: SurfaceKind, base: Color, seed: Int) {
-    val p = Paint(Paint.ANTI_ALIAS_FLAG)
-    val rng = Random(seed)
-    val dark = darken(base, 0.22f)
-    val light = lighten(base, 0.22f)
-    when (surface) {
-        SurfaceKind.CLOTH -> {
-            p.strokeWidth = 1f
-            val step = (w / 48f).coerceAtLeast(4f)
-            var i = 0f
-            while (i < w) {
-                p.color = dark.copy(alpha = 0.05f).toArgb()
-                c.drawLine(i, 0f, i, h, p)
-                p.color = light.copy(alpha = 0.045f).toArgb()
-                c.drawLine(0f, i, w, i, p)
-                i += step
-            }
-        }
-        SurfaceKind.WOOD -> {
-            p.style = Paint.Style.STROKE
-            p.strokeWidth = (w / 140f).coerceAtLeast(1.2f)
-            repeat(28) {
-                val y = rng.nextFloat() * h
-                p.color = (if (it % 2 == 0) dark else light).copy(alpha = 0.08f).toArgb()
-                val path = AndroidPath().apply {
-                    moveTo(0f, y)
-                    cubicTo(w * 0.33f, y + (rng.nextFloat() - 0.5f) * 18f, w * 0.66f, y + (rng.nextFloat() - 0.5f) * 18f, w, y)
-                }
-                c.drawPath(path, p)
-            }
-        }
-        SurfaceKind.STONE, SurfaceKind.PARCHMENT -> {
-            repeat(180) {
-                p.color = (if (it % 3 == 0) light else dark).copy(alpha = 0.06f).toArgb()
-                c.drawCircle(rng.nextFloat() * w, rng.nextFloat() * h, rng.nextFloat() * (w * 0.008f) + 1f, p)
-            }
-        }
-        SurfaceKind.MARBLE -> {
-            p.style = Paint.Style.STROKE
-            p.strokeWidth = (w / 160f).coerceAtLeast(1.2f)
-            repeat(9) {
-                val x = rng.nextFloat() * w
-                p.color = dark.copy(alpha = 0.07f).toArgb()
-                val path = AndroidPath().apply {
-                    moveTo(x, 0f)
-                    cubicTo(x + (rng.nextFloat() - 0.5f) * w * 0.35f, h * 0.35f, x + (rng.nextFloat() - 0.5f) * w * 0.35f, h * 0.7f, rng.nextFloat() * w, h)
-                }
-                c.drawPath(path, p)
-            }
-        }
-        SurfaceKind.SAND -> {
-            p.style = Paint.Style.STROKE
-            p.strokeWidth = (w / 110f).coerceAtLeast(1.5f)
-            val rows = 10
-            for (r in 0..rows) {
-                val y = r * (h / rows)
-                p.color = light.copy(alpha = 0.09f).toArgb()
-                val path = AndroidPath().apply {
-                    moveTo(0f, y)
-                    quadTo(w * 0.25f, y - 10f, w * 0.5f, y)
-                    quadTo(w * 0.75f, y + 10f, w, y)
-                }
-                c.drawPath(path, p)
-            }
-        }
-        SurfaceKind.NIGHT -> {
-            repeat(55) {
-                p.color = Color.White.copy(alpha = 0.08f + rng.nextFloat() * 0.14f).toArgb()
-                c.drawCircle(rng.nextFloat() * w, rng.nextFloat() * h, rng.nextFloat() * 2.1f + 0.8f, p)
-            }
-        }
-        SurfaceKind.SNOW -> {
-            repeat(42) {
-                p.color = Color.White.copy(alpha = 0.16f).toArgb()
-                c.drawCircle(rng.nextFloat() * w, rng.nextFloat() * h, rng.nextFloat() * 3.2f + 1.2f, p)
-            }
-        }
-        SurfaceKind.BRASS -> {
-            p.shader = RadialGradient(w * 0.3f, h * 0.25f, w * 0.9f, light.copy(alpha = 0.16f).toArgb(), Color.Transparent.toArgb(), Shader.TileMode.CLAMP)
-            c.drawRect(0f, 0f, w, h, p)
-            p.shader = null
-        }
-        SurfaceKind.FESTIVE -> {
-            repeat(18) {
-                p.color = light.copy(alpha = 0.09f).toArgb()
-                c.drawCircle(rng.nextFloat() * w, rng.nextFloat() * h, rng.nextFloat() * (w * 0.05f) + 6f, p)
-            }
-        }
-    }
-}
-
-private fun drawYardMotif(c: AndroidCanvas, ox: Float, oy: Float, unit: Float, dye: Dye, theme: BoardTheme) {
-    val p = Paint(Paint.ANTI_ALIAS_FLAG)
-    val accent = dye.on.copy(alpha = 0.62f).toArgb()
-    val ornament = theme.cornerOrnament.copy(alpha = 0.85f).toArgb()
-    val midX = ox + unit * 3f
-    val midY = oy + unit * 3f
-
-    when (theme.motif) {
-        YardMotif.STITCHED, YardMotif.BUTTON_SEAM -> {
-            p.style = Paint.Style.FILL
-            p.color = accent
-            for (i in 0..8) {
-                val step = 0.6f + i * 0.6f
-                for (pt in listOf(Offset(step, 0.55f), Offset(step, 5.45f), Offset(0.55f, step), Offset(5.45f, step))) {
-                    c.drawPath(androidDiamondPath(ox + pt.x * unit, oy + pt.y * unit, unit * 0.12f), p)
-                }
-            }
-            if (theme.motif == YardMotif.BUTTON_SEAM) {
-                p.style = Paint.Style.STROKE
-                p.strokeWidth = (unit * 0.06f).coerceAtLeast(1f)
-                p.color = ornament
-                c.drawRoundRect(RectF(ox + unit * 0.36f, oy + unit * 0.36f, ox + unit * 5.64f, oy + unit * 5.64f), unit * 0.35f, unit * 0.35f, p)
-            }
-        }
-        YardMotif.WOOD_INLAY, YardMotif.GLASS_RING -> {
-            p.style = Paint.Style.STROKE
-            p.strokeWidth = (unit * 0.07f).coerceAtLeast(1.2f)
-            p.color = ornament
-            c.drawRoundRect(RectF(ox + unit * 0.44f, oy + unit * 0.44f, ox + unit * 5.56f, oy + unit * 5.56f), unit * 0.3f, unit * 0.3f, p)
-            for (pt in listOf(Offset(0.6f, 0.6f), Offset(5.4f, 0.6f), Offset(0.6f, 5.4f), Offset(5.4f, 5.4f))) {
-                p.style = Paint.Style.FILL
-                c.drawCircle(ox + pt.x * unit, oy + pt.y * unit, unit * 0.16f, p)
-            }
-        }
-        YardMotif.RANGOLI, YardMotif.MITHAI_SWIRL, YardMotif.POOL_INLAY -> {
-            p.style = Paint.Style.STROKE
-            p.strokeWidth = (unit * 0.07f).coerceAtLeast(1.2f)
-            p.color = ornament
-            c.drawCircle(midX, midY, unit * 2.48f, p)
-            p.style = Paint.Style.FILL
-            for (i in 0 until 12) {
-                val a = i * (2.0 * PI / 12.0)
-                val px = midX + (cos(a) * unit * 2.42f).toFloat()
-                val py = midY + (sin(a) * unit * 2.42f).toFloat()
-                p.color = if (i % 2 == 0) ornament else accent
-                c.drawCircle(px, py, unit * 0.15f, p)
-            }
-        }
-        YardMotif.PINE_SNOW -> {
-            p.style = Paint.Style.FILL
-            p.color = Color.White.copy(alpha = 0.85f).toArgb()
-            for (i in 0..5) {
-                val x = ox + (0.65f + i * 0.94f) * unit
-                c.drawCircle(x, oy + unit * 0.52f, unit * 0.24f, p)
-            }
-            p.color = ornament
-            for (pt in listOf(Offset(0.65f, 5.38f), Offset(5.35f, 5.38f))) {
-                c.drawPath(androidDiamondPath(ox + pt.x * unit, oy + pt.y * unit, unit * 0.22f), p)
-            }
-        }
-        YardMotif.LEAF_MOSS -> {
-            p.style = Paint.Style.FILL
-            p.color = ornament
-            for (i in 0 until 8) {
-                val a = i * (PI / 4.0)
-                val px = midX + (cos(a) * unit * 2.45f).toFloat()
-                val py = midY + (sin(a) * unit * 2.45f).toFloat()
-                c.drawCircle(px, py, unit * 0.18f, p)
-            }
-        }
-        YardMotif.CARVED_SANDSTONE, YardMotif.FORT_ARCH -> {
-            p.style = Paint.Style.STROKE
-            p.strokeWidth = (unit * 0.09f).coerceAtLeast(1.5f)
-            p.color = ornament
-            c.drawRoundRect(RectF(ox + unit * 0.36f, oy + unit * 0.36f, ox + unit * 5.64f, oy + unit * 5.64f), unit * 0.15f, unit * 0.15f, p)
-            p.style = Paint.Style.FILL
-            for (i in 0..4) {
-                val bx = ox + (0.85f + i * 1.07f) * unit
-                c.drawRect(bx - unit * 0.22f, oy + unit * 0.2f, bx + unit * 0.22f, oy + unit * 0.55f, p)
-            }
-        }
-        YardMotif.SHELL_RIPPLE -> {
-            p.style = Paint.Style.STROKE
-            p.strokeWidth = (unit * 0.06f).coerceAtLeast(1.1f)
-            p.color = accent
-            c.drawCircle(midX, midY, unit * 2.35f, p)
-            c.drawCircle(midX, midY, unit * 2.58f, p)
-        }
-        YardMotif.CONSTELLATION, YardMotif.ORBIT -> {
-            val stars = listOf(Offset(0.6f, 0.7f), Offset(2.1f, 0.5f), Offset(4.1f, 0.65f), Offset(5.3f, 2.2f), Offset(0.55f, 4.2f), Offset(5.35f, 5.1f))
-            p.style = Paint.Style.STROKE
-            p.strokeWidth = (unit * 0.04f).coerceAtLeast(1f)
-            p.color = ornament
-            c.drawLine(ox + stars[0].x * unit, oy + stars[0].y * unit, ox + stars[1].x * unit, oy + stars[1].y * unit, p)
-            c.drawLine(ox + stars[1].x * unit, oy + stars[1].y * unit, ox + stars[2].x * unit, oy + stars[2].y * unit, p)
-            p.style = Paint.Style.FILL
-            for (st in stars) c.drawCircle(ox + st.x * unit, oy + st.y * unit, unit * 0.12f, p)
-        }
-        YardMotif.BUNTING, YardMotif.PRAYER_FLAGS, YardMotif.STRING_LIGHTS -> {
-            p.style = Paint.Style.FILL
-            val palette = listOf(theme.colors[LudoColor.RED].fill, theme.colors[LudoColor.YELLOW].fill, theme.colors[LudoColor.GREEN].fill, theme.colors[LudoColor.BLUE].fill)
-            for (i in 0..4) {
-                val fx = ox + (0.7f + i * 1.15f) * unit
-                p.color = if (theme.motif == YardMotif.STRING_LIGHTS) ornament else palette[i % palette.size].copy(alpha = 0.85f).toArgb()
-                if (theme.motif == YardMotif.STRING_LIGHTS) {
-                    c.drawCircle(fx, oy + unit * 0.54f, unit * 0.16f, p)
-                    c.drawCircle(fx, oy + unit * 5.46f, unit * 0.16f, p)
-                } else {
-                    val tri = AndroidPath().apply {
-                        moveTo(fx - unit * 0.28f, oy + unit * 0.25f)
-                        lineTo(fx + unit * 0.28f, oy + unit * 0.25f)
-                        lineTo(fx, oy + unit * 0.72f)
-                        close()
-                    }
-                    c.drawPath(tri, p)
-                }
-            }
-        }
-        YardMotif.COMPASS_MAP -> {
-            p.style = Paint.Style.STROKE
-            p.strokeWidth = (unit * 0.06f).coerceAtLeast(1.1f)
-            p.color = ornament
-            c.drawRoundRect(RectF(ox + unit * 0.4f, oy + unit * 0.4f, ox + unit * 5.6f, oy + unit * 5.6f), unit * 0.25f, unit * 0.25f, p)
-            drawAndroidStar(c, ox + unit * 0.7f, oy + unit * 0.7f, unit * 0.28f, theme.cornerOrnament, filled = false, unit = unit)
-        }
-        YardMotif.LANTERN -> {
-            p.style = Paint.Style.FILL
-            for (pt in listOf(Offset(0.65f, 0.65f), Offset(5.35f, 0.65f), Offset(0.65f, 5.35f), Offset(5.35f, 5.35f))) {
-                p.color = theme.cornerOrnament.copy(alpha = 0.35f).toArgb()
-                c.drawCircle(ox + pt.x * unit, oy + pt.y * unit, unit * 0.32f, p)
-                p.color = ornament
-                c.drawCircle(ox + pt.x * unit, oy + pt.y * unit, unit * 0.16f, p)
-            }
-        }
-    }
 }
 
 private fun drawTrayBevel(c: AndroidCanvas, rect: RectF, radius: Float, recess: Color, unit: Float) {
@@ -570,6 +332,9 @@ private fun drawCellRecess(c: AndroidCanvas, rect: RectF, recess: Color, unit: F
     p.color = recess.toArgb()
     c.drawRect(rect.left, rect.top, rect.right, rect.top + band, p)
     c.drawRect(rect.left, rect.top, rect.left + band, rect.bottom, p)
+    p.color = Color.White.copy(alpha = 0.4f).toArgb()
+    c.drawRect(rect.left + band, rect.bottom - band * 0.7f, rect.right, rect.bottom, p)
+    c.drawRect(rect.right - band * 0.7f, rect.top + band, rect.right, rect.bottom, p)
 }
 
 private fun drawAndroidStar(c: AndroidCanvas, cx: Float, cy: Float, radius: Float, color: Color, filled: Boolean, unit: Float) {
@@ -608,22 +373,6 @@ private fun drawEntranceArrow(c: AndroidCanvas, cx: Float, cy: Float, unit: Floa
         }
         drawPath(path, p)
     }
-}
-
-private fun drawFrameOrnaments(c: AndroidCanvas, s: Float, pad: Float, theme: BoardTheme) {
-    val p = Paint(Paint.ANTI_ALIAS_FLAG)
-    val r = (pad * 0.34f).coerceAtLeast(2.2f)
-    val corners = listOf(Offset(pad * 0.55f, pad * 0.55f), Offset(s - pad * 0.55f, pad * 0.55f), Offset(pad * 0.55f, s - pad * 0.55f), Offset(s - pad * 0.55f, s - pad * 0.55f))
-    for (pt in corners) {
-        p.color = Color.Black.copy(alpha = 0.28f).toArgb()
-        c.drawCircle(pt.x + 1f, pt.y + 1f, r, p)
-        p.color = theme.cornerOrnament.toArgb()
-        c.drawCircle(pt.x, pt.y, r, p)
-    }
-}
-
-private fun androidDiamondPath(cx: Float, cy: Float, r: Float): AndroidPath = AndroidPath().apply {
-    moveTo(cx, cy - r); lineTo(cx + r, cy); lineTo(cx, cy + r); lineTo(cx - r, cy); close()
 }
 
 /** Calm triangular turn pointer pointing toward the active corner's die. */

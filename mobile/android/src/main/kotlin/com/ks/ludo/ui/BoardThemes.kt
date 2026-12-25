@@ -34,6 +34,11 @@ enum class YardMotif {
     COMPASS_MAP, STRING_LIGHTS, LANTERN
 }
 
+/** Material and small ornaments of the narrow frame around the board. */
+enum class EdgeKind {
+    HEM, WOOD, LAMPS, SNOW, VINE, BLOCKS, WAVE, STARS, PENNANTS, BEADS, BULBS, PANELS, INLAY, ROPE, JALI
+}
+
 /** Token silhouette drawn with light, rim highlight, shadow, and the player's shape mark. */
 enum class TokenStyle {
     UPRIGHT_PIN, BUTTON, DIYA, BAUBLE, ACORN, CARVED_STONE, WATCHTOWER, SHELL, STAR_PIN, BALLOON,
@@ -45,13 +50,14 @@ enum class TokenStyle {
 data class ResolvedBackground(
     val id: String,
     val surface: SurfaceKind,
+    val pattern: YardMotif,
     val base: Color,
     val motif: Color,
 )
 
 /**
  * Pure data definition for one board or theme. Drawing code dispatches strictly on
- * [surface], [motif], and [tokenStyle] — never on [id] (Spec 18 §2b).
+ * [surface], [motif], [edge], and [tokenStyle] — never on [id] (Spec 18 §2b).
  */
 @Immutable
 data class BoardTheme(
@@ -59,6 +65,7 @@ data class BoardTheme(
     val nameRes: Int,
     val surface: SurfaceKind,
     val motif: YardMotif,
+    val edge: EdgeKind,
     val tokenStyle: TokenStyle,
     val colors: BoardColors,
     val boardRim: Color,
@@ -107,6 +114,7 @@ object BoardThemes {
         nameRes = R.string.board_cloth,
         surface = SurfaceKind.CLOTH,
         motif = YardMotif.STITCHED,
+        edge = EdgeKind.HEM,
         tokenStyle = TokenStyle.UPRIGHT_PIN,
         colors = BoardColors(
             dyes = boardDyes(0xFFC4392F, 0xFF287D49, 0xFFECB222, 0xFF2364AD),
@@ -129,6 +137,7 @@ object BoardThemes {
         nameRes = R.string.board_wood,
         surface = SurfaceKind.WOOD,
         motif = YardMotif.WOOD_INLAY,
+        edge = EdgeKind.WOOD,
         tokenStyle = TokenStyle.UPRIGHT_PIN,
         colors = BoardColors(
             dyes = boardDyes(0xFFB53226, 0xFF256D3F, 0xFFDFA31E, 0xFF1E5393),
@@ -155,6 +164,7 @@ object BoardThemes {
             nameRes = R.string.board_needle_thread,
             surface = SurfaceKind.CLOTH,
             motif = YardMotif.BUTTON_SEAM,
+            edge = EdgeKind.HEM,
             tokenStyle = TokenStyle.BUTTON,
             colors = BoardColors(
                 dyes = boardDyes(0xFFC73E4B, 0xFF2D8561, 0xFFE8B531, 0xFF2D5FA2),
@@ -177,6 +187,7 @@ object BoardThemes {
             nameRes = R.string.board_diwali,
             surface = SurfaceKind.FESTIVE,
             motif = YardMotif.RANGOLI,
+            edge = EdgeKind.LAMPS,
             tokenStyle = TokenStyle.DIYA,
             colors = BoardColors(
                 dyes = boardDyes(0xFFC62E4E, 0xFF1F8758, 0xFFF2AE24, 0xFF3259B8),
@@ -199,6 +210,7 @@ object BoardThemes {
             nameRes = R.string.board_christmas,
             surface = SurfaceKind.SNOW,
             motif = YardMotif.PINE_SNOW,
+            edge = EdgeKind.SNOW,
             tokenStyle = TokenStyle.BAUBLE,
             colors = BoardColors(
                 dyes = boardDyes(0xFFB8292F, 0xFF1E6B42, 0xFFE3A924, 0xFF225C9A),
@@ -221,6 +233,7 @@ object BoardThemes {
             nameRes = R.string.board_forest,
             surface = SurfaceKind.WOOD,
             motif = YardMotif.LEAF_MOSS,
+            edge = EdgeKind.VINE,
             tokenStyle = TokenStyle.ACORN,
             colors = BoardColors(
                 dyes = boardDyes(0xFFBD402C, 0xFF2E7D3B, 0xFFE0B02A, 0xFF2A6C99),
@@ -243,6 +256,7 @@ object BoardThemes {
             nameRes = R.string.board_desert_stone,
             surface = SurfaceKind.STONE,
             motif = YardMotif.CARVED_SANDSTONE,
+            edge = EdgeKind.BLOCKS,
             tokenStyle = TokenStyle.CARVED_STONE,
             colors = BoardColors(
                 dyes = boardDyes(0xFFB33E24, 0xFF2D7652, 0xFFDEA221, 0xFF1F6396),
@@ -265,6 +279,7 @@ object BoardThemes {
             nameRes = R.string.board_fort,
             surface = SurfaceKind.STONE,
             motif = YardMotif.FORT_ARCH,
+            edge = EdgeKind.BLOCKS,
             tokenStyle = TokenStyle.WATCHTOWER,
             colors = BoardColors(
                 dyes = boardDyes(0xFFC22F28, 0xFF1E7E49, 0xFFF0B224, 0xFF1F60B5),
@@ -287,6 +302,7 @@ object BoardThemes {
             nameRes = R.string.board_sea,
             surface = SurfaceKind.SAND,
             motif = YardMotif.SHELL_RIPPLE,
+            edge = EdgeKind.WAVE,
             tokenStyle = TokenStyle.SHELL,
             colors = BoardColors(
                 dyes = boardDyes(0xFFD04A38, 0xFF1C8770, 0xFFF0B62B, 0xFF1A5EA8),
@@ -309,6 +325,7 @@ object BoardThemes {
             nameRes = R.string.board_night_stars,
             surface = SurfaceKind.NIGHT,
             motif = YardMotif.CONSTELLATION,
+            edge = EdgeKind.STARS,
             tokenStyle = TokenStyle.STAR_PIN,
             colors = BoardColors(
                 dyes = boardDyes(0xFFD44354, 0xFF28966C, 0xFFF2BC38, 0xFF3976CE),
@@ -331,6 +348,7 @@ object BoardThemes {
             nameRes = R.string.board_mela,
             surface = SurfaceKind.FESTIVE,
             motif = YardMotif.BUNTING,
+            edge = EdgeKind.PENNANTS,
             tokenStyle = TokenStyle.BALLOON,
             colors = BoardColors(
                 dyes = boardDyes(0xFFD6384B, 0xFF238F57, 0xFFF5B51E, 0xFF2B67C2),
@@ -353,6 +371,7 @@ object BoardThemes {
             nameRes = R.string.board_mithai,
             surface = SurfaceKind.BRASS,
             motif = YardMotif.MITHAI_SWIRL,
+            edge = EdgeKind.BEADS,
             tokenStyle = TokenStyle.LADDU,
             colors = BoardColors(
                 dyes = boardDyes(0xFFC9345F, 0xFF2D8C5A, 0xFFEFA51F, 0xFF355EB0),
@@ -375,6 +394,7 @@ object BoardThemes {
             nameRes = R.string.board_space,
             surface = SurfaceKind.NIGHT,
             motif = YardMotif.ORBIT,
+            edge = EdgeKind.PANELS,
             tokenStyle = TokenStyle.ROCKET,
             colors = BoardColors(
                 dyes = boardDyes(0xFFE0455A, 0xFF1F9D7E, 0xFFF2BE29, 0xFF3579D9),
@@ -397,6 +417,7 @@ object BoardThemes {
             nameRes = R.string.board_marble_garden,
             surface = SurfaceKind.MARBLE,
             motif = YardMotif.POOL_INLAY,
+            edge = EdgeKind.INLAY,
             tokenStyle = TokenStyle.INLAID_STONE,
             colors = BoardColors(
                 dyes = boardDyes(0xFFB5413B, 0xFF267D63, 0xFFD9A32A, 0xFF24699E),
@@ -419,6 +440,7 @@ object BoardThemes {
             nameRes = R.string.board_kanche,
             surface = SurfaceKind.WOOD,
             motif = YardMotif.GLASS_RING,
+            edge = EdgeKind.WOOD,
             tokenStyle = TokenStyle.MARBLE,
             colors = BoardColors(
                 dyes = boardDyes(0xFFBD2E2A, 0xFF1E7E4B, 0xFFE3A21E, 0xFF1E5BA8),
@@ -441,6 +463,7 @@ object BoardThemes {
             nameRes = R.string.board_himalaya,
             surface = SurfaceKind.SNOW,
             motif = YardMotif.PRAYER_FLAGS,
+            edge = EdgeKind.SNOW,
             tokenStyle = TokenStyle.FLAG_PIN,
             colors = BoardColors(
                 dyes = boardDyes(0xFFC23A32, 0xFF267E56, 0xFFEAB228, 0xFF2860AD),
@@ -463,6 +486,7 @@ object BoardThemes {
             nameRes = R.string.board_treasure_islands,
             surface = SurfaceKind.PARCHMENT,
             motif = YardMotif.COMPASS_MAP,
+            edge = EdgeKind.ROPE,
             tokenStyle = TokenStyle.BOAT,
             colors = BoardColors(
                 dyes = boardDyes(0xFFBC3B2C, 0xFF2B7A4B, 0xFFE3A322, 0xFF1F639C),
@@ -485,6 +509,7 @@ object BoardThemes {
             nameRes = R.string.board_sangeet_night,
             surface = SurfaceKind.FESTIVE,
             motif = YardMotif.STRING_LIGHTS,
+            edge = EdgeKind.BULBS,
             tokenStyle = TokenStyle.DHOLAK,
             colors = BoardColors(
                 dyes = boardDyes(0xFFD93664, 0xFF1F9A76, 0xFFF5B824, 0xFF366BD4),
@@ -507,6 +532,7 @@ object BoardThemes {
             nameRes = R.string.board_old_haveli,
             surface = SurfaceKind.STONE,
             motif = YardMotif.LANTERN,
+            edge = EdgeKind.JALI,
             tokenStyle = TokenStyle.LANTERN,
             colors = BoardColors(
                 dyes = boardDyes(0xFFC2442D, 0xFF2A855C, 0xFFECA828, 0xFF3262A8),
@@ -535,18 +561,21 @@ object BoardThemes {
         BoardBgMode.MATCH_BOARD -> ResolvedBackground(
             id = "${theme.id}:match",
             surface = theme.surface,
+            pattern = theme.motif,
             base = theme.bgBase,
             motif = theme.bgMotif,
         )
         BoardBgMode.CLOTH -> ResolvedBackground(
             id = "bg:cloth",
             surface = SurfaceKind.CLOTH,
+            pattern = CLOTH.motif,
             base = CLOTH.bgBase,
             motif = CLOTH.bgMotif,
         )
         BoardBgMode.WOOD -> ResolvedBackground(
             id = "bg:wood",
             surface = SurfaceKind.WOOD,
+            pattern = WOOD.motif,
             base = WOOD.bgBase,
             motif = WOOD.bgMotif,
         )

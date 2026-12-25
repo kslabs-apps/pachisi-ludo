@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.os.SystemClock
+import android.util.Log
 import android.view.KeyEvent
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.click
@@ -28,6 +29,7 @@ import com.ks.ludo.ui.BoardBgMode
 import com.ks.ludo.ui.BoardThemes
 import com.ks.ludo.ui.GameSpeed
 import com.ks.ludo.ui.GameSpeedPreference
+import com.ks.ludo.ui.bakeBoardBitmap
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -279,6 +281,19 @@ class LifelikeBoardTest {
         compose.onNodeWithTag("open-themes").performClick()
         waitFor("the chooser") { shown("theme-chooser") }
         picture("chooser")
+    }
+
+    /** How long each board takes to draw at the size of a phone; it is drawn once, off the main thread. */
+    @Test
+    fun drawingTimes() {
+        bakeBoardBitmap(BoardThemes.all.first(), 1000).recycle()
+        val times = BoardThemes.all.associate { theme ->
+            val from = SystemClock.elapsedRealtimeNanos()
+            bakeBoardBitmap(theme, 1000).recycle()
+            theme.id to (SystemClock.elapsedRealtimeNanos() - from) / 1_000_000
+        }
+        Log.i("KsLudoTimes", "board drawing in ms: $times")
+        assertTrue("slowest: ${times.maxBy { it.value }}", times.values.max() < 1_500)
     }
 
     /** The die on its way, every 50 ms, and a capture on its way: to look at by eye. */
