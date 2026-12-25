@@ -37,9 +37,9 @@ class LifelikeMotionTest {
     }
 
     @Test fun `turn light breathes calmly then rests after 6 seconds`() {
-        val t0 = LifelikeMotion.turnLightIntensity(0L, reduceMotion = false)
-        val tHalf = LifelikeMotion.turnLightIntensity(LifelikeMotion.TURN_BREATH_MILLIS / 2, reduceMotion = false)
-        assertTrue("breath changes between 0 and half cycle", kotlin.math.abs(tHalf - t0) > 0.4f)
+        val brightest = LifelikeMotion.turnLightIntensity(LifelikeMotion.TURN_BREATH_MILLIS / 4, reduceMotion = false)
+        val dimmest = LifelikeMotion.turnLightIntensity(LifelikeMotion.TURN_BREATH_MILLIS * 3 / 4, reduceMotion = false)
+        assertTrue("the breath can be seen", brightest - dimmest > 0.4f)
         assertFalse(LifelikeMotion.isTurnLightResting(1_000L, reduceMotion = false))
         assertFalse(LifelikeMotion.isTurnLightResting(5_999L, reduceMotion = false))
 
@@ -61,10 +61,10 @@ class LifelikeMotionTest {
     }
 
     @Test fun `responsive metrics scale smoothly across phone, 12-inch tablet, split screen and TV`() {
-        val smallPhone = computeResponsiveMetrics(360f, 640f)
-        val pixel11 = computeResponsiveMetrics(411f, 923f)
-        val tablet8 = computeResponsiveMetrics(800f, 1280f)
-        val lenovoPortrait = computeResponsiveMetrics(920f, 1470f)
+        val smallPhone = computeResponsiveMetrics(360f, 780f)
+        val pixel11 = computeResponsiveMetrics(411f, 800f)
+        val tablet8 = computeResponsiveMetrics(800f, 1176f)
+        val lenovoPortrait = computeResponsiveMetrics(920f, 1366f)
         val lenovoWide = computeResponsiveMetrics(1470f, 920f)
         val splitScreen = computeResponsiveMetrics(411f, 460f)
         val googleTv = computeResponsiveMetrics(960f, 540f)
@@ -85,6 +85,22 @@ class LifelikeMotionTest {
         assertTrue(splitScreen.boardSideDp >= 200f)
         assertTrue(googleTv.boardSideDp >= 500f)
         assertTrue(googleTv.dieSizeDp >= 64f)
+    }
+
+    /** Board, pads and prompt are in sight together; the sizes are what is left under the bars (`GameScreen`). */
+    @Test fun `everything fits without scrolling on every upright window`() {
+        val rooms = listOf(360f to 512f, 360f to 696f, 411f to 800f, 673f to 737f, 600f to 856f, 800f to 1176f, 735f to 816f, 920f to 1366f)
+        for ((w, h) in rooms) {
+            val m = computeResponsiveMetrics(w, h)
+            assertTrue("$w x $h needs ${m.boardSideDp + m.chromeDp}", m.boardSideDp + m.chromeDp <= h)
+            assertTrue("$w x $h has a board of ${m.boardSideDp}", m.boardSideDp >= (w - 16f) * 0.62f)
+        }
+    }
+
+    @Test fun `the turn light never jumps`() {
+        val seen = (0L..6_100L step 16).map { LifelikeMotion.turnLightIntensity(it, reduceMotion = false) }
+        for (i in 1 until seen.size) assertTrue("${seen[i - 1]} to ${seen[i]}", kotlin.math.abs(seen[i] - seen[i - 1]) < 0.04f)
+        assertEquals(LifelikeMotion.turnLightIntensity(0, false), LifelikeMotion.turnLightIntensity(6_000, false), 0.001f)
     }
 
     @Test fun `roll variants do not repeat back to back and hop pitch rises gently`() {

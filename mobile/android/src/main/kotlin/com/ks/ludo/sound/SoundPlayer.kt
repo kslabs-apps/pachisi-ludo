@@ -37,6 +37,15 @@ class SoundPlayer(context: Context, private val prefs: SharedPreferences) {
     var turnChimeOn: Boolean by mutableStateOf(prefs.getBoolean(KEY_TURN_CHIME, false))
         private set
 
+    /** The phone's short vibration on a roll of one's own and on a capture; saved, on by default. */
+    var vibrationOn: Boolean by mutableStateOf(prefs.getBoolean(KEY_VIBRATION, true))
+        private set
+
+    fun setVibration(on: Boolean) {
+        vibrationOn = on
+        prefs.edit { putBoolean(KEY_VIBRATION, on) }
+    }
+
     fun set(on: Boolean) {
         this.on = on
         prefs.edit { putBoolean(KEY_SOUND, on) }
@@ -83,9 +92,10 @@ class SoundPlayer(context: Context, private val prefs: SharedPreferences) {
 
     companion object {
         private const val KEY_SOUND = "sound"
+        private const val KEY_VIBRATION = "vibration"
         private const val KEY_TURN_CHIME = "turn_chime"
 
         /** Raised when [Synth] changes so cached WAV files are rebuilt. */
-        private const val VERSION = 2
+        private const val VERSION = 3
     }
 }

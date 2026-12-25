@@ -2,6 +2,7 @@ package com.ks.ludo.sound
 
 import kotlin.math.PI
 import kotlin.math.exp
+import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
 import kotlin.math.roundToInt
@@ -25,14 +26,14 @@ object Synth {
 
     fun render(sound: Sound): ShortArray = toPcm(
         when (sound) {
-            Sound.ROLL -> roll(seed = 7, rhythm = listOf(0.0, 0.068, 0.125, 0.195, 0.25, 0.30))
-            Sound.ROLL_2 -> roll(seed = 19, rhythm = listOf(0.0, 0.058, 0.118, 0.172, 0.235, 0.295))
-            Sound.ROLL_3 -> roll(seed = 31, rhythm = listOf(0.0, 0.075, 0.140, 0.210, 0.275))
-            Sound.ROLL_4 -> roll(seed = 47, rhythm = listOf(0.0, 0.062, 0.112, 0.178, 0.230, 0.285))
+            Sound.ROLL -> roll(seed = 7)
+            Sound.ROLL_2 -> roll(seed = 19)
+            Sound.ROLL_3 -> roll(seed = 31)
+            Sound.ROLL_4 -> roll(seed = 47)
             Sound.HOP -> hop()
             Sound.ENTER -> enter()
             Sound.SAFE -> safe()
-            Sound.HISS -> captureKnockAndRun()
+            Sound.HISS -> capture()
             Sound.HOME -> home()
             Sound.WIN -> win()
             Sound.YOUR_TURN -> yourTurn()
@@ -61,148 +62,133 @@ object Synth {
         val fade = min(wave.size, RATE / 160)
         return ShortArray(wave.size) { i ->
             val tail = if (i >= wave.size - fade) (wave.size - i).toFloat() / fade else 1f
-            (wave[i] / peak * level * tail * Short.MAX_VALUE).roundToInt().coerceIn(-32767, 32767).toShort()
+            val head = min(1f, i / 12f)
+            (wave[i] / peak * level * tail * head * Short.MAX_VALUE).roundToInt().coerceIn(-32767, 32767).toShort()
         }
     }
 
     private fun freq(semitonesFromA4: Int) = 440.0 * 2.0.pow(semitonesFromA4 / 12.0)
 
-    private fun bell(into: FloatArray, start: Double, hz: Double, seconds: Double, amp: Float, decay: Double = 6.5) {
-        val from = (start * RATE).toInt()
-        val n = min((seconds * RATE).toInt(), into.size - from)
-        if (n <= 0) return
+    /** One vibration of a struck thing: a sine that starts at zero and dies away. */
+    private fun mode(into: FloatArray, start: Double, hz: Double, decay: Double, amp: Double, attack: Double = 0.0008) {
+        val first = (start * RATE).toInt()
+        val n = min((6.0 / decay * RATE).toInt(), into.size - first)
         for (i in 0 until n) {
             val t = i.toDouble() / RATE
-            val attack = min(1.0, t / 0.004)
-            val env = attack * exp(-decay * t)
-            val w = sin(2 * PI * hz * t) + 0.35 * sin(2 * PI * hz * 2.01 * t) * exp(-4 * t) + 0.14 * sin(2 * PI * hz * 3.98 * t) * exp(-9 * t)
-            into[from + i] += (amp * env * w).toFloat()
+            into[first + i] += (amp * min(1.0, t / attack) * exp(-decay * t) * sin(2 * PI * hz * t)).toFloat()
         }
     }
 
-    private val harmonics = DoubleArray(6) { 1 / (it + 1.0).pow(1.3) }
-
-    private fun brass(into: FloatArray, start: Double, hz: Double, seconds: Double, amp: Float) {
-        val from = (start * RATE).toInt()
-        val n = min((seconds * RATE).toInt(), into.size - from)
-        if (n <= 0) return
-        var phase = 0.0
+    /** The soft noise of the contact: white noise through a low-pass, with a short swell. */
+    private fun touch(into: FloatArray, start: Double, seconds: Double, cutoff: Double, amp: Double, random: Random) {
+        val first = (start * RATE).toInt()
+        val k = 1 - exp(-2 * PI * cutoff / RATE)
+        val n = min((seconds * RATE).toInt(), into.size - first)
+        var low = 0.0
         for (i in 0 until n) {
-            val t = i.toDouble() / RATE
-            val attack = min(1.0, t / 0.022)
-            val release = min(1.0, (seconds - t) / 0.07)
-            val env = attack * release * (0.86 + 0.14 * exp(-8 * t))
-            phase += 2 * PI * hz * (1 + 0.004 * sin(2 * PI * 5.5 * t) * min(1.0, t / 0.2)) / RATE
-            var w = 0.0
-            for (h in 1..6) w += sin(phase * h) * harmonics[h - 1]
-            into[from + i] += (amp * env * w).toFloat()
+            low += k * (random.nextDouble() * 2 - 1 - low)
+            val left = 1 - i.toDouble() / n
+            into[first + i] += (amp * min(1.0, i / 12.0) * left * left * low).toFloat()
         }
     }
 
-    /** Realistic die tumbling on wood: layered hollow wood body + crisp edge clacks. */
-    private fun roll(seed: Int, rhythm: List<Double>): FloatArray {
-        val out = buffer(0.35)
+    /** A small wooden thing hits a wooden board: the contact, its own vibrations, and the board under it. */
+    private fun wood(into: FloatArray, at: Double, hz: Double, amp: Double, random: Random, board: Double = 1.0, ring: Double = 1.0) {
+        touch(into, at, 0.006, 3500.0, 0.9 * amp, random)
+        for ((ratio, strength, decay) in DIE_MODES) mode(into, at, hz * ratio * (0.97 + 0.06 * random.nextDouble()), decay / ring, amp * strength)
+        mode(into, at, 185 + 30 * random.nextDouble(), 55.0, 0.8 * amp * board, 0.0015)
+        mode(into, at, 410 + 40 * random.nextDouble(), 80.0, 0.35 * amp * board)
+    }
+
+    private val DIE_MODES = listOf(Triple(1.0, 1.0, 150.0), Triple(1.59, 0.7, 190.0), Triple(2.41, 0.45, 240.0), Triple(3.87, 0.25, 330.0))
+
+    /** A bar of a marimba under a soft mallet: high vibrations that vanish fast over a warm note. */
+    private fun note(into: FloatArray, at: Double, hz: Double, amp: Double, random: Random, decay: Double) {
+        touch(into, at, 0.008, 1500.0, 0.35 * amp, random)
+        mode(into, at, hz, decay, amp, 0.003)
+        mode(into, at, hz * 3.93, decay * 4.5, 0.28 * amp, 0.002)
+        mode(into, at, hz * 9.2, decay * 11, 0.08 * amp)
+    }
+
+    /** A thrown die: it bounces lower and quicker, then rocks to rest. */
+    private fun roll(seed: Int): FloatArray {
+        val out = buffer(0.45)
         val random = Random(seed)
-        rhythm.forEachIndexed { k, at ->
-            val from = (at * RATE).toInt()
-            val bodyLow = 340.0 + random.nextDouble() * 140.0
-            val bodyHigh = 780.0 + random.nextDouble() * 420.0
-            val amp = 1.0 - k * 0.13
-            val len = min(RATE / 26, out.size - from)
-            for (i in 0 until len) {
-                val t = i.toDouble() / RATE
-                val click = (random.nextDouble() * 2 - 1) * exp(-290 * t)
-                val wood = 0.55 * sin(2 * PI * bodyLow * t) * exp(-78 * t) + 0.42 * sin(2 * PI * bodyHigh * t) * exp(-120 * t)
-                out[from + i] += (amp * (0.72 * click + wood)).toFloat()
-            }
+        var at = 0.004
+        var gap = 0.115 + 0.02 * random.nextDouble()
+        var amp = 1.0
+        while (gap > 0.022 && at < 0.34) {
+            wood(out, at, 720 + 260 * random.nextDouble(), amp, random)
+            at += gap
+            gap *= 0.68 + 0.08 * random.nextDouble()
+            amp *= 0.72
         }
+        wood(out, at + 0.015, 900.0, 0.16, random, 0.6)
+        wood(out, at + 0.045, 860.0, 0.09, random, 0.6)
         return out
     }
 
-    /** Light tactile wooden tap; playback rate rises slightly along each move in SoundPlayer. */
-    private fun hop(): FloatArray {
-        val out = buffer(0.06)
-        var phase = 0.0
-        for (i in out.indices) {
-            val t = i.toDouble() / RATE
-            phase += 2 * PI * (980 - 2800 * t) / RATE
-            val wood = sin(phase) * exp(-68 * t) + 0.35 * sin(2 * PI * 420 * t) * exp(-95 * t)
-            out[i] = (wood * min(1.0, t / 0.002)).toFloat()
-        }
-        return out
-    }
+    /** One square further: a light tap; [SoundPlayer] plays it a little higher along a move. */
+    private fun hop(): FloatArray = buffer(0.09).also { wood(it, 0.0, 620.0, 0.8, Random(3), 0.9) }
 
-    /** A token enters play: two warm rising wooden marimba-like notes. */
+    /** A token comes out: set down, then two rising notes. */
     private fun enter(): FloatArray {
-        val out = buffer(0.26)
-        bell(out, 0.0, freq(3), 0.17, 0.8f, decay = 15.0)
-        bell(out, 0.07, freq(10), 0.19, 1f, decay = 13.0)
-        return out
-    }
-
-    /** Safe on a star: one clean clear chime. */
-    private fun safe(): FloatArray {
         val out = buffer(0.36)
-        bell(out, 0.0, freq(19), 0.36, 1f, decay = 10.0)
+        val random = Random(5)
+        wood(out, 0.0, 560.0, 0.5, random)
+        note(out, 0.03, freq(-2), 0.7, random, 14.0)
+        note(out, 0.12, freq(5), 1.0, random, 13.0)
         return out
     }
 
-    /**
-     * Capture moment (Spec 18 §1b C): a short solid wooden knock on impact followed by a
-     * quick descending run-home brush matching the captured token's sprint back to its yard.
-     */
-    private fun captureKnockAndRun(): FloatArray {
-        val seconds = 0.58
-        val out = buffer(seconds)
+    /** Safe on a star. */
+    private fun safe(): FloatArray {
+        val out = buffer(0.5)
+        val random = Random(9)
+        note(out, 0.0, freq(10), 0.8, random, 9.0)
+        note(out, 0.085, freq(17), 1.0, random, 8.0)
+        return out
+    }
+
+    /** A capture: a hard knock, then the token runs home, quicker and lower, and lands in its yard. */
+    private fun capture(): FloatArray {
+        val run = 0.72
+        val out = buffer(0.1 + run + 0.12)
         val random = Random(13)
-        // Impact knock.
-        for (i in 0 until min((0.09 * RATE).toInt(), out.size)) {
-            val t = i.toDouble() / RATE
-            val snap = (random.nextDouble() * 2 - 1) * exp(-210 * t)
-            val thump = sin(2 * PI * 210 * t) * exp(-48 * t) + 0.4 * sin(2 * PI * 640 * t) * exp(-95 * t)
-            out[i] += (0.85 * snap + 0.9 * thump).toFloat()
-        }
-        // Quick descending patter matching the fast run home.
+        wood(out, 0.0, 430.0, 1.3, random, 1.5, 1.4)
+        wood(out, 0.012, 1150.0, 0.6, random, 0.0)
+        var at = 0.11
+        var gap = run * 0.15
         var step = 0
-        var at = 0.10
-        while (at < seconds - 0.06) {
-            val from = (at * RATE).toInt()
-            val hz = (920.0 - step * 68.0).coerceAtLeast(310.0)
-            val len = min((0.042 * RATE).toInt(), out.size - from)
-            for (i in 0 until len) {
-                val t = i.toDouble() / RATE
-                out[from + i] += (0.48 * sin(2 * PI * hz * t) * exp(-78 * t) * min(1.0, t / 0.002)).toFloat()
-            }
-            at += 0.055
-            step++
+        while (at < 0.1 + run - 0.03) {
+            wood(out, at, 900 * 0.92.pow(step++), 0.42, random, 0.3, 0.8)
+            at += gap
+            gap = max(0.032, gap * 0.87)
         }
+        wood(out, 0.1 + run, 300.0, 0.7, random, 1.2)
         return out
     }
 
-    /** Token reaches home: short bright rising arpeggio + soft sparkle. */
+    /** A token is home: a rising chord. */
     private fun home(): FloatArray {
-        val out = buffer(0.76)
-        listOf(3, 7, 10, 15).forEachIndexed { k, note -> bell(out, k * 0.065, freq(note + 12), 0.52, 0.7f, decay = 6.2) }
-        bell(out, 0.26, freq(34), 0.42, 0.26f, decay = 9.0)
+        val out = buffer(0.8)
+        val random = Random(17)
+        listOf(-2, 2, 5, 10).forEachIndexed { k, tone -> note(out, k * 0.085, freq(tone), 0.8 + 0.07 * k, random, 7.0) }
+        note(out, 0.34, freq(17), 0.5, random, 7.0)
         return out
     }
 
-    /** Winner fanfare: short, bright, celebratory. */
+    /** The win: a call, a roll with two mallets, and the full chord. */
     private fun win(): FloatArray {
         val out = buffer(MAX_SECONDS)
-        val call = listOf(0.0 to -2, 0.11 to -2, 0.22 to -2, 0.33 to 3)
-        for ((at, note) in call) brass(out, at, freq(note), 0.10, 0.5f)
-        brass(out, 0.46, freq(7), 0.17, 0.5f)
-        brass(out, 0.65, freq(10), 0.17, 0.5f)
-        for (note in listOf(3, 7, 10, 15)) brass(out, 0.84, freq(note), 1.22, 0.32f)
-        listOf(22, 27, 31, 34, 39, 43).forEachIndexed { k, note -> bell(out, 0.84 + k * 0.11, freq(note), 0.52, 0.14f, decay = 8.0) }
+        val random = Random(21)
+        for ((at, tone) in listOf(0.0 to -2, 0.14 to 2, 0.28 to 5, 0.42 to 10, 0.62 to 5, 0.76 to 10)) note(out, at, freq(tone), 0.9, random, 9.0)
+        val chord = listOf(-2, 10, 5, 14)
+        for (k in 0 until 12) note(out, 0.98 + k * 0.055, freq(chord[k % 4]), 0.42, random, 8.0)
+        for (tone in listOf(-14, -2, 2, 5, 10)) note(out, 1.64, freq(tone), 0.6, random, 6.0)
         return out
     }
 
-    /** Gentle optional turn tone (off by default in Settings). */
-    private fun yourTurn(): FloatArray {
-        val out = buffer(0.24)
-        bell(out, 0.0, freq(7), 0.24, 0.55f, decay = 13.0)
-        return out
-    }
+    /** One's own turn (off by default in Settings). */
+    private fun yourTurn(): FloatArray = buffer(0.3).also { note(it, 0.0, freq(5), 0.6, Random(23), 13.0) }
 }

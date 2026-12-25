@@ -7,6 +7,7 @@ import androidx.core.content.edit
 import com.ks.ludo.engine.Dice
 import com.ks.ludo.sound.SoundPlayer
 import com.ks.ludo.ui.BoardThemePreference
+import com.ks.ludo.ui.GameSpeedPreference
 import com.ks.utility.theme.ThemeMode
 import com.ks.utility.theme.ThemePreference
 import java.security.SecureRandom
@@ -20,6 +21,9 @@ class LudoApp : Application() {
         private set
 
     lateinit var boardTheme: BoardThemePreference
+        private set
+
+    lateinit var speed: GameSpeedPreference
         private set
 
     lateinit var sound: SoundPlayer
@@ -38,6 +42,7 @@ class LudoApp : Application() {
         theme.addListener(::applyTheme)
         applyTheme(theme.mode)
         boardTheme = BoardThemePreference(prefs)
+        speed = GameSpeedPreference(prefs)
         sound = SoundPlayer(this, prefs)
         game = GameController(getSharedPreferences(GameController.PREFERENCES, Context.MODE_PRIVATE), fairDice())
         updater = Updater(this) { playing }

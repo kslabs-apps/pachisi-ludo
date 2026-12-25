@@ -51,6 +51,7 @@ import com.ks.utility.theme.ThemePreference
 fun SettingsScreen(
     theme: ThemePreference,
     boardTheme: BoardThemePreference,
+    speed: GameSpeedPreference,
     sound: SoundPlayer,
     onOpenBoardChooser: () -> Unit,
     onBack: () -> Unit,
@@ -110,33 +111,25 @@ fun SettingsScreen(
                     onSelect = theme::set,
                 )
                 DropDown(
+                    label = stringResource(R.string.settings_speed),
+                    options = listOf(
+                        GameSpeed.NORMAL to stringResource(R.string.speed_normal),
+                        GameSpeed.FAST to GameSpeed.FAST.label,
+                        GameSpeed.FASTEST to GameSpeed.FASTEST.label,
+                    ),
+                    selected = speed.current,
+                    tag = "speed",
+                    onSelect = speed::set,
+                )
+                DropDown(
                     label = stringResource(R.string.settings_sound),
                     options = listOf(true to stringResource(R.string.sound_on), false to stringResource(R.string.sound_off)),
                     selected = sound.on,
                     tag = "sound",
                     onSelect = sound::set,
                 )
-                Surface(
-                    shape = MaterialTheme.shapes.medium,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                ) {
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .toggleable(sound.turnChimeOn, role = Role.Switch, onValueChange = sound::setTurnChime)
-                            .heightIn(min = 56.dp)
-                            .padding(horizontal = 16.dp, vertical = 10.dp)
-                            .testTag("turn-chime"),
-                        horizontalArrangement = Arrangement.spacedBy(16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(Modifier.weight(1f)) {
-                            Text(stringResource(R.string.settings_turn_chime), style = MaterialTheme.typography.bodyLarge)
-                            Hint(stringResource(R.string.settings_turn_chime_hint))
-                        }
-                        Switch(sound.turnChimeOn, onCheckedChange = null)
-                    }
-                }
+                Toggle(R.string.settings_turn_chime, R.string.settings_turn_chime_hint, sound.turnChimeOn, "turn-chime", sound::setTurnChime)
+                Toggle(R.string.settings_vibration, R.string.settings_vibration_hint, sound.vibrationOn, "vibration", sound::setVibration)
                 updates()
                 // DEV builds only: start where a capture, a token home and the win come within a few rolls.
                 if (onDemo != null) {
@@ -149,6 +142,28 @@ fun SettingsScreen(
                 }
                 Hint(stringResource(R.string.settings_about, BuildConfig.VERSION_NAME))
             }
+        }
+    }
+}
+
+@Composable
+private fun Toggle(title: Int, hint: Int, on: Boolean, tag: String, set: (Boolean) -> Unit) {
+    Surface(shape = MaterialTheme.shapes.medium, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .toggleable(on, role = Role.Switch, onValueChange = set)
+                .heightIn(min = 56.dp)
+                .padding(horizontal = 16.dp, vertical = 10.dp)
+                .testTag(tag),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(title), style = MaterialTheme.typography.bodyLarge)
+                Hint(stringResource(hint))
+            }
+            Switch(on, onCheckedChange = null)
         }
     }
 }

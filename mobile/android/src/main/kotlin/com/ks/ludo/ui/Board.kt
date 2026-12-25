@@ -20,6 +20,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -57,6 +59,7 @@ import com.ks.ludo.engine.Move
 import com.ks.ludo.engine.Player
 import com.ks.ludo.engine.Position
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlin.math.ceil
 import kotlin.math.floor
@@ -175,6 +178,7 @@ fun BoardView(
     burst: LudoColor? = null,
     burstProgress: () -> Float = { 1f },
     scrolls: Boolean = false,
+    firstChoice: FocusRequester? = null,
 ) {
     val theme = LocalBoardTheme.current
     val accent = MaterialTheme.colorScheme.primary
@@ -189,6 +193,8 @@ fun BoardView(
     // Bake strictly one bitmap for the active theme at the size currently needed on screen.
     LaunchedEffect(theme.id, boardPx) {
         if (boardPx >= 120) {
+            // Someone who goes quickly through the boards, or a window being resized, bakes only the last one.
+            if (boardBitmap != null) delay(BAKE_WAIT_MILLIS)
             boardBitmap = withContext(Dispatchers.Default) {
                 bakeBoardBitmap(theme, boardPx).asImageBitmap()
             }
@@ -378,7 +384,8 @@ fun BoardView(
                 pad = padDp,
                 board = boardDp,
                 description = describe(token),
-                modifier = Modifier.testTag("token-$token"),
+                modifier = Modifier.testTag("token-$token")
+                    .then(if (firstChoice != null && token == choices.first()) Modifier.focusRequester(firstChoice) else Modifier),
             ) { choose(token) }
         }
     }
@@ -391,6 +398,9 @@ internal fun tapped(at: Offset, mover: LudoColor, tokens: List<Int>, choices: Li
     fun away(token: Int) = (places.getValue(mover to token).at - at).getDistance()
     return choices.minByOrNull(::away)?.takeIf { away(it) <= TAP_REACH }
 }
+
+/** Before another board is baked. */
+internal const val BAKE_WAIT_MILLIS = 120L
 
 /** How far from a token a tap still counts, in cells. */
 private const val TAP_REACH = 1.6f

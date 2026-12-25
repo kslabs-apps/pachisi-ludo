@@ -34,9 +34,9 @@ object LifelikeMotion {
     fun turnLightIntensity(elapsedMs: Long, reduceMotion: Boolean): Float {
         if (reduceMotion || elapsedMs >= TURN_REST_MILLIS) return 0.72f
         val safeMs = elapsedMs.coerceAtLeast(0L)
+        // Starts and rests at the same brightness, so it never jumps.
         val phase = (safeMs % TURN_BREATH_MILLIS).toDouble() / TURN_BREATH_MILLIS
-        val breath = (0.5 - 0.5 * kotlin.math.cos(phase * 2.0 * PI)).toFloat()
-        return 0.36f + 0.58f * breath
+        return 0.72f + 0.24f * sin(phase * 2.0 * PI).toFloat()
     }
 
     /** True once the turn light must stop animating and rest at a steady glow. */
@@ -106,44 +106,58 @@ data class BoardLayoutMetrics(
     val padPaddingDp: Float,
     val marginDp: Float,
     val isWide: Boolean,
+    /** The die stands beside the name instead of under it: where height is short. */
+    val sideDie: Boolean = false,
+    /** What the pads, the prompt and the gaps need beside the board, in dp of height. */
+    val chromeDp: Float = 0f,
 )
 
+/** Die, badge, arrow and padding that go with a board of [side] dp. */
+private fun chromeFor(side: Float, margin: Float, wide: Boolean, sideDie: Boolean = false, chrome: Float = 0f): BoardLayoutMetrics {
+    val die = (side * 0.145f).coerceIn(44f, 112f)
+    return BoardLayoutMetrics(
+        boardSideDp = side, dieSizeDp = die, badgeSizeDp = (side * 0.052f).coerceIn(20f, 38f),
+        arrowSizeDp = (die * 0.44f).coerceIn(20f, 44f), padPaddingDp = (side * 0.02f).coerceIn(8f, 16f),
+        marginDp = margin, isWide = wide, sideDie = sideDie, chromeDp = chrome,
+    )
+}
+
+/** The height a pad takes, from the lines of text it holds (`PlayerPad`). */
+private fun padHeight(m: BoardLayoutMetrics, font: Float, sideDie: Boolean): Float {
+    val large = m.dieSizeDp >= 64f
+    val name = maxOf((if (large) 28f else 20f) * font, m.badgeSizeDp)
+    val seat = (if (large) 24f else 16f) * font + 12f
+    return 2 * m.padPaddingDp + if (sideDie) maxOf(m.dieSizeDp, name + seat) else name + maxOf(m.dieSizeDp, seat)
+}
+
 /**
- * Computes responsive dimensions for every screen size (360×640 phone, Pixel 11, foldable,
- * 8" tablet, 12.1" Lenovo tablet upright & wide, split screen, and Google TV).
- *
- * Upright keeps side margins <= 8 dp so the board claims the full width.
- * Wide fills available height while leaving comfortable flanking space for player pads.
+ * Computes responsive dimensions for every screen size (360x640 phone, Pixel 11, foldable, 8" and 12" tablet
+ * upright and wide, split screen, Google TV). Upright the board takes the whole width less 8 dp on each side when
+ * the pads and the prompt fit beside it; where height is short the die goes beside the name first, then the board
+ * gets smaller, so that everything is in sight without scrolling.
  */
 fun computeResponsiveMetrics(widthDp: Float, heightDp: Float, fontScale: Float = 1f): BoardLayoutMetrics {
     val safeW = widthDp.coerceAtLeast(240f)
     val safeH = heightDp.coerceAtLeast(240f)
-    val isWide = safeW > safeH
-    val marginDp = 8f
-    val clampedFont = fontScale.coerceIn(1f, 1.8f)
+    val margin = 8f
+    val font = fontScale.coerceIn(1f, 2f)
 
-    val boardSideDp = if (isWide) {
+    if (safeW > safeH) {
         // Reserve flanking space for left and right player pads proportional to width.
-        val minPadPair = (safeW * 0.28f).coerceIn(220f, 380f)
-        min(safeH - marginDp * 2f, safeW - minPadPair).coerceAtLeast(200f)
-    } else {
-        // Upright: full width minus at most 8 dp on each side, leaving room for pads + status.
-        val padReserve = (safeH * 0.26f * (0.9f + 0.1f * clampedFont)).coerceIn(180f, 340f)
-        min(safeW - marginDp * 2f, (safeH - padReserve).coerceAtLeast(200f)).coerceAtLeast(200f)
+        val pads = (safeW * 0.28f).coerceIn(220f, 380f)
+        return chromeFor(min(safeH - margin * 2f, safeW - pads).coerceAtLeast(200f), margin, wide = true)
     }
 
-    val dieSizeDp = (boardSideDp * 0.145f).coerceIn(44f, 112f)
-    val badgeSizeDp = (boardSideDp * 0.052f).coerceIn(20f, 38f)
-    val arrowSizeDp = (dieSizeDp * 0.44f).coerceIn(20f, 44f)
-    val padPaddingDp = (boardSideDp * 0.02f).coerceIn(8f, 16f)
-
-    return BoardLayoutMetrics(
-        boardSideDp = boardSideDp,
-        dieSizeDp = dieSizeDp,
-        badgeSizeDp = badgeSizeDp,
-        arrowSizeDp = arrowSizeDp,
-        padPaddingDp = padPaddingDp,
-        marginDp = marginDp,
-        isWide = isWide,
-    )
+    // The prompt's two lines and its padding, three gaps, and the edges of the column.
+    val rest = 44f * font + 12f + 4f + 3 * 6f + 8f
+    fun fit(side: Float, sideDie: Boolean) = chromeFor(side, margin, wide = false, sideDie).let { it.copy(chromeDp = rest + 2 * padHeight(it, font, sideDie)) }
+    val full = safeW - margin * 2f
+    val least = min(full, maxOf(200f, full * 0.62f))
+    fit(full, sideDie = false).let { if (it.boardSideDp + it.chromeDp <= safeH) return it }
+    var side = full
+    while (side > least) {
+        fit(side, sideDie = true).let { if (it.boardSideDp + it.chromeDp <= safeH) return it }
+        side -= 4f
+    }
+    return fit(least, sideDie = true)
 }

@@ -43,6 +43,7 @@ class MainActivity : AppCompatActivity() {
                     screen == Screen.SETTINGS -> SettingsScreen(
                         theme = app.theme,
                         boardTheme = app.boardTheme,
+                        speed = app.speed,
                         sound = app.sound,
                         onOpenBoardChooser = { showBoardChooser = true },
                         onBack = toSetup,
@@ -54,8 +55,10 @@ class MainActivity : AppCompatActivity() {
                         state = game,
                         sound = app.sound,
                         boardTheme = app.boardTheme,
+                        speed = app.speed,
                         onOpenBoardChooser = { showBoardChooser = true },
                         onBack = toSetup,
+                        paused = showBoardChooser,
                     )
                     else -> SetupScreen(
                         game = app.game,

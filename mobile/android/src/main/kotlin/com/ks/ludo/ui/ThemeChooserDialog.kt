@@ -50,9 +50,11 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -64,6 +66,7 @@ import com.ks.ludo.R
 import com.ks.ludo.engine.Board
 import com.ks.ludo.engine.LudoColor
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 /**
@@ -199,7 +202,7 @@ private fun ChooserControls(
                 textAlign = TextAlign.Center,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.testTag("theme-selected-name"),
+                modifier = Modifier.testTag("theme-selected-name").semantics { liveRegion = LiveRegionMode.Polite },
             )
             Text(
                 "${index + 1} / ${BoardThemes.all.size}",
@@ -295,6 +298,7 @@ private fun BgChoice(mode: BoardBgMode, labelRes: Int, current: BoardBgMode, onS
 fun BoardThemePreview(theme: BoardTheme, bg: ResolvedBackground, modifier: Modifier = Modifier) {
     var boardBitmap by remember { mutableStateOf<ImageBitmap?>(null) }
     LaunchedEffect(theme.id) {
+        if (boardBitmap != null) delay(BAKE_WAIT_MILLIS)
         boardBitmap = withContext(Dispatchers.Default) { bakeBoardBitmap(theme, 512).asImageBitmap() }
     }
     Box(
