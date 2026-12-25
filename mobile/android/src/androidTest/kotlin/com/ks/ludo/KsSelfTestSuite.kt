@@ -213,6 +213,7 @@ class KsSelfTestSuite {
         for ((mode, out) in Mode.entries.zip(Rules.startChoices)) {
             launch()
             tap("mode-${mode.name}")
+            if (!shown("out-$out")) tap("rules")
             tap("out-$out")
             compose.onNodeWithTag("mode-${mode.name}").assertIsSelected()
             tap("start")
@@ -402,6 +403,7 @@ class KsSelfTestSuite {
         val random = Random(1805)
         prefs.edit().clear().commit()
         launch(keep = true, dice = { random.nextInt(1, 7) })
+        if (!shown("out-4")) tap("rules")
         tap("out-4")
         tap("start")
         waitFor("the game") { shown("board") }
@@ -647,16 +649,16 @@ class KsSelfTestSuite {
 
     private fun place(tag: String) = compose.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
 
-    /** On a tablet the first screen starts at the top, its columns begin and end together, and the seats lie as the yards do. */
+    /** On a tablet: the seats lie as the yards do, the board is a real picture beside or above them, and the start button is in sight. */
     private fun lobbyOnATablet(where: String) {
         val (red, green, blue, yellow) = listOf(RED, GREEN, BLUE, YELLOW).map { place("seat-${it.name}") }
         assertTrue("$where: the seats do not lie as the yards", red.top == green.top && blue.top == yellow.top && red.left == blue.left && green.left == yellow.left && blue.top > red.top)
-        val (mode, out) = place("mode-TWO") to place("out-1")
-        assertTrue("$where: the columns start at ${mode.top} and ${out.top}", abs(mode.top - out.top) <= 2f && mode.right < out.left)
         val window = compose.onAllNodes(isRoot()).fetchSemanticsNodes().first().boundsInRoot
+        val board = place("setup-board")
+        assertTrue("$where: the board is not beside the seats", if (window.width > window.height) board.right < red.left else board.bottom < red.top)
+        assertTrue("$where: the board is only ${board.width} wide", board.width > minOf(window.width, window.height) * 0.4f)
         assertTrue("$where: the settings button is at ${place("settings").top}", place("settings").top < window.height * 0.1f)
         assertTrue("$where: no start button in sight", place("start").let { it.height > 0f && it.bottom <= window.bottom })
-        if (window.height > window.width) assertTrue("$where: the columns end at ${place("names").bottom} and ${place("start").bottom}", abs(place("names").bottom - place("start").bottom) <= 2f)
     }
 
     /** On a tablet the board takes the room there is, and each pad is level with its own yard. */

@@ -128,14 +128,14 @@ private const val RESULT_HOLD_MILLIS = 1000L
 
 /** The clock and the battery of the phone in white over a dark table; as the app's theme has it when the game closes. */
 @Composable
-private fun SystemBarIcons(overDark: Boolean) {
+internal fun SystemBarIcons(overDark: Boolean, navigationOverDark: Boolean = overDark) {
     val view = LocalView.current
-    DisposableEffect(view, overDark) {
+    DisposableEffect(view, overDark, navigationOverDark) {
         val bars = (view.context as? Activity)?.window?.let { WindowCompat.getInsetsController(it, view) }
         val status = bars?.isAppearanceLightStatusBars
         val navigation = bars?.isAppearanceLightNavigationBars
         bars?.isAppearanceLightStatusBars = !overDark
-        bars?.isAppearanceLightNavigationBars = !overDark
+        bars?.isAppearanceLightNavigationBars = !navigationOverDark
         onDispose {
             if (status != null) bars.isAppearanceLightStatusBars = status
             if (navigation != null) bars.isAppearanceLightNavigationBars = navigation

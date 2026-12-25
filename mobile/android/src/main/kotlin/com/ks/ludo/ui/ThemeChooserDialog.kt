@@ -305,11 +305,6 @@ private fun BgChoice(mode: BoardBgMode, labelRes: Int, current: BoardBgMode, onS
 /** Miniature live preview layering the baked board bitmap onto the chosen repeating background. */
 @Composable
 fun BoardThemePreview(theme: BoardTheme, bg: ResolvedBackground, modifier: Modifier = Modifier) {
-    var boardBitmap by remember { mutableStateOf<ImageBitmap?>(null) }
-    LaunchedEffect(theme.id) {
-        if (boardBitmap != null) delay(BAKE_WAIT_MILLIS)
-        boardBitmap = withContext(Dispatchers.Default) { bakeBoardBitmap(theme, 512).asImageBitmap() }
-    }
     Box(
         modifier
             .clip(MaterialTheme.shapes.large)
@@ -317,26 +312,31 @@ fun BoardThemePreview(theme: BoardTheme, bg: ResolvedBackground, modifier: Modif
         contentAlignment = Alignment.Center,
     ) {
         ThemeBackground(bg, Modifier.fillMaxSize())
-        val image = boardBitmap
-        if (image != null) {
-            Box(Modifier.fillMaxSize().padding(8.dp), contentAlignment = Alignment.Center) {
-                Image(
-                    bitmap = image,
-                    contentDescription = stringResource(theme.nameRes),
-                    modifier = Modifier.fillMaxSize().aspectRatio(1f),
-                )
-                Canvas(Modifier.fillMaxSize().aspectRatio(1f)) {
-                    // The same frame as the baked board.
-                    val pad = Offset(size.width, size.width) * FRAME_INSET_FRACTION
-                    val unit = (size.width - pad.x * 2f) / Board.SIZE
-                    drawLifelikeToken(LudoColor.RED, pad + Offset(2.1f, 2.1f) * unit, unit * 0.62f, theme)
-                    drawLifelikeToken(LudoColor.GREEN, pad + Offset(11.1f, 2.1f) * unit, unit * 0.62f, theme)
-                    drawLifelikeToken(LudoColor.YELLOW, pad + Offset(11.1f, 11.1f) * unit, unit * 0.62f, theme)
-                    drawLifelikeToken(LudoColor.BLUE, pad + Offset(2.1f, 11.1f) * unit, unit * 0.62f, theme)
-                    drawLifelikeToken(LudoColor.RED, pad + Offset(3.5f, 6.5f) * unit, unit * 0.56f, theme)
-                    drawLifelikeToken(LudoColor.GREEN, pad + Offset(8.5f, 3.5f) * unit, unit * 0.56f, theme)
-                }
-            }
+        BoardPicture(theme, Modifier.fillMaxSize().padding(8.dp))
+    }
+}
+
+/** The board of [theme] with a few tokens on it, drawn once off the main thread at [bakePx]. */
+@Composable
+fun BoardPicture(theme: BoardTheme, modifier: Modifier = Modifier, bakePx: Int = 512) {
+    var boardBitmap by remember { mutableStateOf<ImageBitmap?>(null) }
+    LaunchedEffect(theme.id, bakePx) {
+        if (boardBitmap != null) delay(BAKE_WAIT_MILLIS)
+        boardBitmap = withContext(Dispatchers.Default) { bakeBoardBitmap(theme, bakePx).asImageBitmap() }
+    }
+    Box(modifier, contentAlignment = Alignment.Center) {
+        val image = boardBitmap ?: return@Box
+        Image(bitmap = image, contentDescription = stringResource(theme.nameRes), modifier = Modifier.fillMaxSize().aspectRatio(1f))
+        Canvas(Modifier.fillMaxSize().aspectRatio(1f)) {
+            // The same frame as the baked board.
+            val pad = Offset(size.width, size.width) * FRAME_INSET_FRACTION
+            val unit = (size.width - pad.x * 2f) / Board.SIZE
+            drawLifelikeToken(LudoColor.RED, pad + Offset(2.1f, 2.1f) * unit, unit * 0.62f, theme)
+            drawLifelikeToken(LudoColor.GREEN, pad + Offset(11.1f, 2.1f) * unit, unit * 0.62f, theme)
+            drawLifelikeToken(LudoColor.YELLOW, pad + Offset(11.1f, 11.1f) * unit, unit * 0.62f, theme)
+            drawLifelikeToken(LudoColor.BLUE, pad + Offset(2.1f, 11.1f) * unit, unit * 0.62f, theme)
+            drawLifelikeToken(LudoColor.RED, pad + Offset(3.5f, 6.5f) * unit, unit * 0.56f, theme)
+            drawLifelikeToken(LudoColor.GREEN, pad + Offset(8.5f, 3.5f) * unit, unit * 0.56f, theme)
         }
     }
 }
