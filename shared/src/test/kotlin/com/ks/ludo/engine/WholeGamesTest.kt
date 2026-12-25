@@ -26,6 +26,7 @@ class WholeGamesTest {
             assertTrue(Ludo.stillPlays(state, state.turn))
             assertEquals(state.players.filter { it.isHome }.map { it.color }.toSet(), state.places.toSet())
         }
+        if (state.rules.mode == Mode.TEAMS) return checkTeamSquare(state, step)
         // Never two opponents alone on one open square.
         val single = state.players.flatMap { p ->
             p.tokens.mapNotNull { Board.square(p.color, it) }.filter { it !in Board.safeSquares }
@@ -35,6 +36,15 @@ class WholeGamesTest {
             val moved = step.move?.let { Board.square(it.color, it.path.last()) }
             if (square == moved) assertTrue("$square: $colors", colors.all { a -> colors.all { state.sameSide(a, it) } })
         }
+    }
+
+    /** Whoever comes to an open square stands there alone, or came as the first to two or more of the other team. */
+    private fun checkTeamSquare(state: GameState, step: Step) {
+        val move = step.move ?: return
+        val square = Board.square(move.color, move.path.last())?.takeIf { it !in Board.safeSquares } ?: return
+        val here = state.players.flatMap { p -> p.tokens.filter { Board.square(p.color, it) == square }.map { p.color } }
+        val (own, others) = here.partition { state.sameSide(it, move.color) }
+        assertTrue("$square: $here", others.isEmpty() || others.size >= 2 && own.size == 1)
     }
 
     private fun play(rules: Rules, seed: Int, choose: (GameState, Random) -> Int): GameState {

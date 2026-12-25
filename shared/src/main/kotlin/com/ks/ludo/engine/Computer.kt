@@ -36,7 +36,10 @@ object Computer {
     private fun risk(state: GameState, color: LudoColor, position: Int): Double {
         val square = Board.square(color, position) ?: return 0.0
         if (square in Board.safeSquares) return 0.0
-        if (state.player(color).tokens.count { it == position } > 1) return 0.0
+        val here = state.players.flatMap { p -> p.tokens.filter { Board.square(p.color, it) == square }.map { p.color } }
+        val (mates, others) = here.partition { state.sameSide(it, color) }
+        // Two together are safe; in a team game only until one of the other team stands there and waits for its second.
+        if (mates.size > 1 && (state.rules.mode != Mode.TEAMS || others.isEmpty())) return 0.0
         val hits = state.players.filterNot { state.sameSide(it.color, color) }.sumOf { enemy ->
             enemy.tokens.filter(Position::onTrack).sumOf { from ->
                 (1..6).count { roll ->

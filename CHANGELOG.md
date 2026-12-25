@@ -8,6 +8,7 @@
 - **Your speed:** Normal, 1.5x or 2x, with the button at the top of the game or in Settings.
 - **New sounds:** wooden dice and taps, and warm notes for a token out, a star, a token home and the win.
 - **Captures you can follow:** the token that is cut runs back to its yard along the board.
+- **Team games: two hold together.** Two tokens of one team on a square cannot be cut by a single token of the other team. Only when its second token lands there do both go back.
 - **Whose turn is it?** That player's home glows softly.
 - **Vibration** can be switched off in Settings.
 - **Fits every screen:** small phones, foldables, split screen, tablets and TV. On a TV the remote always stands on the next thing to press.

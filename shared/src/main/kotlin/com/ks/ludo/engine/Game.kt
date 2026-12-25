@@ -189,9 +189,16 @@ object Ludo {
     /**
      * The tokens a token of [color] sends back by landing on [position]. Nothing on a safe square,
      * never the own side, and never two or more tokens of one colour standing together.
+     * In a team game two or more tokens of one team hold a square together, whatever their colours; they are all
+     * sent back when a second token of the other team comes to that square.
      */
     private fun capturedAt(state: GameState, color: LudoColor, position: Int): List<Captured> {
         val square = Board.square(color, position)?.takeIf { it !in Board.safeSquares } ?: return emptyList()
+        if (state.rules.mode == Mode.TEAMS) {
+            val here = state.players.flatMap { p -> p.tokens.indices.filter { Board.square(p.color, p.tokens[it]) == square }.map { Captured(p.color, it, p.tokens[it]) } }
+            val (own, others) = here.partition { state.sameSide(it.color, color) }
+            return if (others.size < 2 || own.isNotEmpty()) others else emptyList()
+        }
         return state.players.filterNot { state.sameSide(it.color, color) }.mapNotNull { p ->
             val here = p.tokens.indices.filter { Board.square(p.color, p.tokens[it]) == square }
             here.singleOrNull()?.let { Captured(p.color, it, p.tokens[it]) }

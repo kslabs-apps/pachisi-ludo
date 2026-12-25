@@ -196,6 +196,39 @@ class LudoTest {
         assertEquals(Y, alone.state.tokens(YELLOW)[0])
     }
 
+    /** Red and Yellow, or two of Red, stand on square 3; Green comes there from square 1 and Blue from square 2. */
+    @Test fun `in teams one token cannot send two back, but the second one of its team does`() {
+        val pairs = listOf(
+            arrayOf(RED to listOf(3, Y, Y, Y), YELLOW to listOf(29, Y, Y, Y)),
+            arrayOf(RED to listOf(3, 3, Y, Y), YELLOW to listOf(Y, Y, Y, Y)),
+        )
+        for (pair in pairs) {
+            val before = game(Rules(Mode.TEAMS), turn = GREEN, tokens = arrayOf(*pair, GREEN to listOf(40, Y, Y, Y), BLUE to listOf(15, Y, Y, Y)))
+            val first = Ludo.move(Ludo.roll(before, 2).state, 0)
+            assertTrue(first.move!!.captured.isEmpty())
+            assertEquals(Outcome.NEXT, first.outcome)
+            assertEquals(before.tokens(RED), first.state.tokens(RED))
+            val second = Ludo.move(Ludo.roll(first.state.copy(turn = BLUE), 1).state, 0)
+            assertEquals(2, second.move?.captured?.size)
+            assertEquals(Outcome.ROLL_AGAIN, second.outcome)
+            assertEquals(listOf(Y, Y, Y, Y), second.state.tokens(RED))
+            assertEquals(listOf(Y, Y, Y, Y), second.state.tokens(YELLOW))
+            assertEquals(42, second.state.tokens(GREEN)[0])
+        }
+    }
+
+    @Test fun `in teams two together send back the single token that came to them when a third one lands there`() {
+        val before = game(Rules(Mode.TEAMS), tokens = arrayOf(RED to listOf(3, 1, Y, Y), YELLOW to listOf(29, Y, Y, Y), GREEN to listOf(42, Y, Y, Y)))
+        assertEquals(listOf(Captured(GREEN, 0, 42)), Ludo.move(Ludo.roll(before, 2).state, 1).move?.captured)
+    }
+
+    @Test fun `without teams two of one colour stay safe from any number of others`() {
+        val before = game(tokens = arrayOf(RED to listOf(3, 3, Y, Y), GREEN to listOf(42, Y, Y, Y), BLUE to listOf(15, Y, Y, Y)), turn = BLUE)
+        val onto = Ludo.move(Ludo.roll(before, 1).state, 0)
+        assertEquals(listOf(3, 3, Y, Y), onto.state.tokens(RED))
+        assertEquals("the single green one goes back", listOf(Captured(GREEN, 0, 42)), onto.move?.captured)
+    }
+
     // ---- capture before home
 
     @Test fun `with the capture rule a token goes round until its colour has captured`() {

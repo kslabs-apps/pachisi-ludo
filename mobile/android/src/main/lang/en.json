@@ -34,7 +34,7 @@
   "rule.carryOver.hint": "When your tokens are all home, your rolls move your partner's tokens.",
   "rule.auto": "Play the only move",
   "rule.auto.hint": "The token moves by itself when there is no choice.",
-  "setup.always": "Always: a six brings a token out. A six, a capture or a token reaching home gives another roll. Tokens on a star are safe, and so are two of one colour together. Home needs the exact number.",
+  "setup.always": "Always: a six brings a token out. A six, a capture or a token reaching home gives another roll. Tokens on a star are safe, and so are two of one colour together. In teams, two tokens of one team together are safe from one token of the other team; when its second token lands there, both go back. Home needs the exact number.",
   "setup.start": "Start game",
   "setup.replace.title": "Start a new game?",
   "setup.replace.text": "It replaces the game in progress.",
