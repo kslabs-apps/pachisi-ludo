@@ -180,7 +180,9 @@ fun BoardView(
     scrolls: Boolean = false,
     firstChoice: FocusRequester? = null,
 ) {
-    val theme = LocalBoardTheme.current
+    val chosen = LocalBoardTheme.current
+    // What is on the screen: the tokens change together with the board, once that is drawn.
+    var theme by remember { mutableStateOf(chosen) }
     val accent = MaterialTheme.colorScheme.primary
     val places = remember(state.players) { spots(state.players) }
     // From the top down, so that a tall token never hides the sign of the one below it.
@@ -193,13 +195,14 @@ fun BoardView(
     var boardPx by remember { mutableIntStateOf(0) }
     var boardBitmap by remember { mutableStateOf<ImageBitmap?>(null) }
     // Bake strictly one bitmap for the active theme at the size currently needed on screen.
-    LaunchedEffect(theme.id, boardPx) {
+    LaunchedEffect(chosen.id, boardPx) {
         if (boardPx >= 120) {
             // Someone who goes quickly through the boards, or a window being resized, bakes only the last one.
             if (boardBitmap != null) delay(BAKE_WAIT_MILLIS)
             boardBitmap = withContext(Dispatchers.Default) {
-                bakeBoardBitmap(theme, boardPx).asImageBitmap()
+                bakeBoardBitmap(chosen, boardPx).asImageBitmap()
             }
+            theme = chosen
         }
     }
 

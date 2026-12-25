@@ -320,9 +320,11 @@ fun BoardThemePreview(theme: BoardTheme, bg: ResolvedBackground, modifier: Modif
 @Composable
 fun BoardPicture(theme: BoardTheme, modifier: Modifier = Modifier, bakePx: Int = 512) {
     var boardBitmap by remember { mutableStateOf<ImageBitmap?>(null) }
+    var drawn by remember { mutableStateOf(theme) }
     LaunchedEffect(theme.id, bakePx) {
         if (boardBitmap != null) delay(BAKE_WAIT_MILLIS)
         boardBitmap = withContext(Dispatchers.Default) { bakeBoardBitmap(theme, bakePx).asImageBitmap() }
+        drawn = theme
     }
     Box(modifier, contentAlignment = Alignment.Center) {
         val image = boardBitmap ?: return@Box
@@ -331,12 +333,12 @@ fun BoardPicture(theme: BoardTheme, modifier: Modifier = Modifier, bakePx: Int =
             // The same frame as the baked board.
             val pad = Offset(size.width, size.width) * FRAME_INSET_FRACTION
             val unit = (size.width - pad.x * 2f) / Board.SIZE
-            drawLifelikeToken(LudoColor.RED, pad + Offset(2.1f, 2.1f) * unit, unit * 0.62f, theme)
-            drawLifelikeToken(LudoColor.GREEN, pad + Offset(11.1f, 2.1f) * unit, unit * 0.62f, theme)
-            drawLifelikeToken(LudoColor.YELLOW, pad + Offset(11.1f, 11.1f) * unit, unit * 0.62f, theme)
-            drawLifelikeToken(LudoColor.BLUE, pad + Offset(2.1f, 11.1f) * unit, unit * 0.62f, theme)
-            drawLifelikeToken(LudoColor.RED, pad + Offset(3.5f, 6.5f) * unit, unit * 0.56f, theme)
-            drawLifelikeToken(LudoColor.GREEN, pad + Offset(8.5f, 3.5f) * unit, unit * 0.56f, theme)
+            drawLifelikeToken(LudoColor.RED, pad + Offset(2.1f, 2.1f) * unit, unit * 0.62f, drawn)
+            drawLifelikeToken(LudoColor.GREEN, pad + Offset(11.1f, 2.1f) * unit, unit * 0.62f, drawn)
+            drawLifelikeToken(LudoColor.YELLOW, pad + Offset(11.1f, 11.1f) * unit, unit * 0.62f, drawn)
+            drawLifelikeToken(LudoColor.BLUE, pad + Offset(2.1f, 11.1f) * unit, unit * 0.62f, drawn)
+            drawLifelikeToken(LudoColor.RED, pad + Offset(3.5f, 6.5f) * unit, unit * 0.56f, drawn)
+            drawLifelikeToken(LudoColor.GREEN, pad + Offset(8.5f, 3.5f) * unit, unit * 0.56f, drawn)
         }
     }
 }

@@ -264,8 +264,10 @@ class LifelikeBoardTest {
         open(game)
         fun picture(name: String) {
             compose.waitForIdle()
-            // The board is drawn off the main thread.
+            // The board is drawn off the main thread, after a short wait on the test's clock.
+            compose.mainClock.advanceTimeBy(300)
             Thread.sleep(900)
+            compose.mainClock.advanceTimeBy(300)
             compose.waitForIdle()
             File(folder, "$name.png").outputStream().use { instrumentation.uiAutomation.takeScreenshot().compress(Bitmap.CompressFormat.PNG, 100, it) }
         }
