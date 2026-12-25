@@ -15,6 +15,8 @@ Run every Gradle command through the suite's build lock (`../scripts/quiet-build
 | Events for sound and effects: capture by and of a person, a token home, the win (`EventsTest`) | `./gradlew :shared:test` |
 | App: fair die, tokens never hide each other, the 8 characters of a name, saves with and without names; every sound is short, not silent and never clips, the WAV header (`SynthTest`) | `./gradlew :mobile:android:testDebugUnitTest` |
 | Pen and finger: at once or on lifting, a small slide, a cancelled touch, a resting hand (`QuickTapTest`, on a device or the emulator) | `am instrument` as below, with `-e class com.ks.ludo.QuickTapTest` |
+| The lifelike board on a device (`LifelikeBoardTest`): a tap in the middle of a roll, a move, a capture and the computer's turn (`LD-005`); a remote in the game and in the board chooser (`LD-006`); the game speeds; the game waits under the chooser; everything in sight at the size of the window (`everyScreenAtThisSize`, run once for each `wm size` and `wm density`); pictures of all 19 boards | `am instrument` as below, with `-e class com.ks.ludo.LifelikeBoardTest` |
+| Die, game speed and layout arithmetic (`DieMotionTest`, `GameSpeedTest`, `LifelikeMotionTest`) | `./gradlew :mobile:android:testDebugUnitTest` |
 | Lint (warnings are errors), language files, permission check of every build, the Google Play build compiles, all unit tests | `./gradlew check` |
 | Minified DEV build | `./gradlew :mobile:android:assembleRelease -PksVariant=dev` (unsigned without signing values) |
 | Device self-test | build both APKs, then run `am instrument` on the emulator (below) |

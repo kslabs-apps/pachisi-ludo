@@ -1,8 +1,10 @@
 package com.ks.ludo
 
 import android.content.Context
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.os.SystemClock
+import android.view.KeyEvent
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -24,8 +26,11 @@ import com.ks.ludo.engine.Rules
 import com.ks.ludo.engine.SavedGame
 import com.ks.ludo.ui.BoardBgMode
 import com.ks.ludo.ui.BoardThemes
+import com.ks.ludo.ui.GameSpeed
+import com.ks.ludo.ui.GameSpeedPreference
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -53,6 +58,7 @@ class LifelikeBoardTest {
         instrumentation.runOnMainSync {
             app.boardTheme.setBoard(BoardThemes.all.first())
             app.boardTheme.setBackground(BoardBgMode.MATCH_BOARD)
+            app.speed.set(GameSpeed.NORMAL)
         }
         prefs.edit().clear().commit()
     }
@@ -111,6 +117,135 @@ class LifelikeBoardTest {
             tapBoardAfter(60)
         }
         waitFor("the die") { shown("roll") }
+    }
+
+    /** With a remote only the middle key is needed to roll, to move the first token and to roll again. */
+    @Test
+    fun theFocusFollowsTheGame() {
+        open(state(listOf(3, 20, -1, -1), listOf(0, 10, -1, -1)), 4, 3, 5, 2, 4, 3, 5, 2)
+        instrumentation.setInTouchMode(false)
+        try {
+            waitFor("the die") { settled() && shown("roll") }
+            val turns = mutableSetOf<LudoColor?>()
+            repeat(8) {
+                val before = app.game.game
+                Thread.sleep(200)
+                press(KeyEvent.KEYCODE_DPAD_CENTER)
+                waitFor("press ${it + 1} to do something") { app.game.game != before && settled() }
+                turns += app.game.game?.turn
+            }
+            assertEquals("both players had a turn", setOf<LudoColor?>(LudoColor.RED, LudoColor.YELLOW), turns)
+        } finally {
+            instrumentation.setInTouchMode(true)
+        }
+    }
+
+    /** Left and right change the board only on the board's row; down goes on to the background without a change. */
+    // issue: LD-006
+    @Test
+    fun theChooserWithARemote() {
+        open(state(listOf(3, 20, -1, -1), listOf(0, 10, -1, -1)))
+        compose.onNodeWithTag("open-themes").performClick()
+        waitFor("the chooser") { shown("theme-chooser") }
+        instrumentation.setInTouchMode(false)
+        try {
+            Thread.sleep(500)
+            fun id() = app.boardTheme.current.id
+            press(KeyEvent.KEYCODE_DPAD_RIGHT)
+            waitFor("the second board") { id() == BoardThemes.all[1].id }
+            press(KeyEvent.KEYCODE_DPAD_LEFT)
+            waitFor("the first board") { id() == BoardThemes.all[0].id }
+            press(KeyEvent.KEYCODE_DPAD_DOWN)
+            repeat(2) { press(KeyEvent.KEYCODE_DPAD_RIGHT) }
+            assertEquals("the board stays while the background is chosen", BoardThemes.all[0].id, id())
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
+            waitFor("another background") { app.boardTheme.backgroundMode != BoardBgMode.MATCH_BOARD }
+        } finally {
+            instrumentation.setInTouchMode(true)
+        }
+    }
+
+    /** The speed button goes 1x, 1.5x, 2x, 1x, is remembered, and a move at 2x takes about half the time. */
+    @Test
+    fun gameSpeed() {
+        fun moveMillis(speed: GameSpeed): Long {
+            open(state(listOf(3, 20, -1, -1), listOf(0, 10, -1, -1)), 6)
+            while (app.speed.current != speed) { compose.onNodeWithTag("game-speed").performClick(); compose.waitForIdle() }
+            rollAndWait()
+            compose.mainClock.autoAdvance = false
+            val from = compose.mainClock.currentTime
+            click("token-0")
+            while (!settled()) compose.mainClock.advanceTimeByFrame()
+            return compose.mainClock.currentTime - from
+        }
+        val normal = moveMillis(GameSpeed.NORMAL)
+        val fastest = moveMillis(GameSpeed.FASTEST)
+        assertTrue("$normal ms at 1x", normal in 1260..1600)
+        assertTrue("$fastest ms at 2x", fastest in 630..950)
+        val saved = app.getSharedPreferences("settings", Context.MODE_PRIVATE)
+        assertEquals(GameSpeed.FASTEST, GameSpeedPreference(saved).current)
+    }
+
+    /** The game waits while the board chooser is open. */
+    @Test
+    fun theComputerWaitsForTheChooser() {
+        open(state(listOf(0, -1, -1, -1), listOf(0, 10, -1, -1), computer = true), 1, 3)
+        compose.onNodeWithTag("open-themes").performClick()
+        waitFor("the chooser") { shown("theme-chooser") }
+        instrumentation.runOnMainSync { app.game.roll() }
+        Thread.sleep(3_000)
+        val before = app.game.game
+        Thread.sleep(2_000)
+        assertEquals("nobody plays under the chooser", before, app.game.game)
+        compose.onNodeWithTag("theme-done").performClick()
+        waitFor("the game to go on") { app.game.game != before }
+    }
+
+    /** The board, all four pads, the prompt and the die are in sight at once, and pictures of every screen. */
+    @Test
+    fun everyScreenAtThisSize() {
+        val folder = File(app.getExternalFilesDir(null), "aiDevTest").apply { deleteRecursively(); mkdirs() }
+        fun picture(name: String) {
+            compose.waitForIdle()
+            Thread.sleep(900)
+            File(folder, "$name.png").outputStream().use { instrumentation.uiAutomation.takeScreenshot().compress(Bitmap.CompressFormat.PNG, 100, it) }
+        }
+        val four = Ludo.newGame(Rules(Mode.FOUR), setOf(LudoColor.GREEN, LudoColor.BLUE)).let { new ->
+            new.copy(players = new.players.map { it.copy(tokens = listOf(3, 20, -1, 53)) })
+        }
+        open(four)
+        waitFor("the die") { shown("roll") }
+        val dark = app.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
+        val look = if (dark) "dark" else "light"
+        picture("$look-1-game")
+        val hidden = (listOf("board", "prompt", "roll") + LudoColor.entries.map { "pad-${it.name}" }).filter { tag ->
+            val node = compose.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode()
+            val seen = node.boundsInWindow
+            seen.width < node.size.width - 1 || seen.height < node.size.height - 1
+        }
+        compose.onNodeWithTag("open-themes").performClick()
+        waitFor("the chooser") { shown("theme-chooser") }
+        picture("$look-2-chooser")
+        scenario?.close()
+        open(state(listOf(56, 57, 57, 57), listOf(0, 10, -1, -1)), 1)
+        click("roll")
+        waitFor("the win") { app.game.game?.phase == Phase.OVER && settled() }
+        Thread.sleep(1_500)
+        picture("$look-3-win")
+        scenario?.close()
+        scenario = ActivityScenario.launch(MainActivity::class.java)
+        waitFor("the first screen") { shown("start") }
+        picture("$look-4-setup")
+        compose.onNodeWithTag("settings").performClick()
+        waitFor("the settings") { shown("speed") }
+        picture("$look-5-settings")
+        assertEquals("cut off or out of sight", emptyList<String>(), hidden)
+    }
+
+    private fun press(key: Int) {
+        instrumentation.sendKeyDownUpSync(key)
+        compose.waitForIdle()
+        Thread.sleep(120)
     }
 
     /** One picture of a real game for each board, and of the three backgrounds, for the owner's sheet. */

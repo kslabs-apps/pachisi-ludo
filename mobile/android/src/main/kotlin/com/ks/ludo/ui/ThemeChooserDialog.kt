@@ -23,6 +23,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -115,31 +116,39 @@ fun ThemeChooserDialog(
                             bg = resolvedBg,
                             modifier = Modifier.weight(1f).aspectRatio(1f).heightIn(max = 460.dp),
                         )
-                        Column(
-                            Modifier.weight(1.1f).verticalScroll(rememberScrollState()),
-                            verticalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            ChooserControls(selectedBoard, index, bgMode, preference, onDismiss)
+                        Column(Modifier.weight(1.1f)) {
+                            Column(
+                                Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
+                                verticalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                ChooserControls(selectedBoard, index, bgMode, preference)
+                            }
+                            Done(Modifier.padding(top = 12.dp), onDismiss)
                         }
                     }
                 } else {
-                    Column(
-                        Modifier.verticalScroll(rememberScrollState()).padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        Text(
-                            stringResource(R.string.board_choose),
-                            style = MaterialTheme.typography.titleLarge,
-                            modifier = Modifier.fillMaxWidth().semantics { heading() },
-                            textAlign = TextAlign.Center,
-                        )
-                        BoardThemePreview(
-                            theme = selectedBoard,
-                            bg = resolvedBg,
-                            modifier = Modifier.fillMaxWidth(0.86f).widthIn(max = 340.dp).aspectRatio(1f),
-                        )
-                        ChooserControls(selectedBoard, index, bgMode, preference, onDismiss, showTitle = false)
+                    Column(Modifier.padding(horizontal = 16.dp)) {
+                        Column(
+                            Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(vertical = 16.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            Text(
+                                stringResource(R.string.board_choose),
+                                style = MaterialTheme.typography.titleLarge,
+                                modifier = Modifier.fillMaxWidth().semantics { heading() },
+                                textAlign = TextAlign.Center,
+                            )
+                            BoardThemePreview(
+                                theme = selectedBoard,
+                                bg = resolvedBg,
+                                modifier = Modifier.fillMaxWidth(0.86f).widthIn(max = 340.dp).aspectRatio(1f),
+                            )
+                            ChooserControls(selectedBoard, index, bgMode, preference, showTitle = false)
+                        }
+                        // Always in sight; the pictures scroll above it.
+                        HorizontalDivider()
+                        Done(Modifier.padding(vertical = 10.dp), onDismiss)
                     }
                 }
             }
@@ -153,7 +162,6 @@ private fun ChooserControls(
     index: Int,
     bgMode: BoardBgMode,
     preference: BoardThemePreference,
-    onDismiss: () -> Unit,
     showTitle: Boolean = true,
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -275,11 +283,12 @@ private fun ChooserControls(
             }
         }
     }
+}
 
-    Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.End) {
-        Button(onClick = onDismiss, shape = MaterialTheme.shapes.small, modifier = Modifier.heightIn(min = 48.dp).testTag("theme-done")) {
-            Text(stringResource(R.string.board_done))
-        }
+@Composable
+private fun Done(modifier: Modifier, onDismiss: () -> Unit) {
+    Button(onClick = onDismiss, shape = MaterialTheme.shapes.small, modifier = modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("theme-done")) {
+        Text(stringResource(R.string.board_done))
     }
 }
 
@@ -310,7 +319,7 @@ fun BoardThemePreview(theme: BoardTheme, bg: ResolvedBackground, modifier: Modif
         ThemeBackground(bg, Modifier.fillMaxSize())
         val image = boardBitmap
         if (image != null) {
-            Box(Modifier.fillMaxSize().padding(18.dp), contentAlignment = Alignment.Center) {
+            Box(Modifier.fillMaxSize().padding(8.dp), contentAlignment = Alignment.Center) {
                 Image(
                     bitmap = image,
                     contentDescription = stringResource(theme.nameRes),

@@ -251,10 +251,14 @@ fun SetupScreen(
                         WovenEdge(Modifier.fillMaxWidth())
                         if (game.inProgress != null) Box(Modifier.padding(top = 8.dp)) { resume(true) }
                         Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(32.dp)) {
-                            Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = apart) { who(columns, true) }
+                            Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = apart) {
+                                who(columns, true)
+                                // Here and not beside the rules: the seats give up the height it needs, so the start button stays in sight.
+                                if (rules.mode.seats.size > 2) boardPicker()
+                            }
                             Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = apart) {
                                 out(columns)
-                                boardPicker()
+                                if (rules.mode.seats.size <= 2) boardPicker()
                                 SectionTitle(stringResource(R.string.setup_rules))
                                 house()
                                 if (roomy) {
