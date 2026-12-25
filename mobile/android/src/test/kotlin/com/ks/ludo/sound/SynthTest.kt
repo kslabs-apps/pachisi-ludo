@@ -27,6 +27,11 @@ class SynthTest {
         for (sound in Sound.entries) assertArrayEquals(Synth.render(sound), Synth.render(sound))
     }
 
+    @Test fun `dice roll variants sound distinct`() {
+        val rendered = Synth.rollVariants.map { Synth.render(it).toList() }.toSet()
+        assertEquals(Synth.rollVariants.size, rendered.size)
+    }
+
     @Test fun `a valid WAV header`() {
         val pcm = Synth.render(Sound.HOP)
         val wav = Synth.wav(pcm)

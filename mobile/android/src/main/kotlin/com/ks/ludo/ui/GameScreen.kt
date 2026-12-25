@@ -1,5 +1,7 @@
 package com.ks.ludo.ui
 
+import android.content.pm.PackageManager
+import android.provider.Settings
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
@@ -29,6 +31,7 @@ import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -37,17 +40,22 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -58,6 +66,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -83,52 +92,126 @@ import com.ks.ludo.sound.SoundPlayer
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-private const val ROLL_MILLIS = 280
-private const val STEP_MILLIS = 85
-private const val READ_MILLIS = 500L
+private const val ROLL_MILLIS = 290
+private const val STEP_MILLIS = 95
+private const val READ_MILLIS = 480L
 private const val THINK_MILLIS = 200L
-/** Before the app plays a person's only move: long enough to see the roll, no wait. */
 private const val ONLY_MOVE_MILLIS = 150L
 private const val BURST_MILLIS = 650
-private const val CELEBRATION_MILLIS = 3600
+private const val CELEBRATION_MILLIS = 3400
 
 @Composable
-fun GameScreen(controller: GameController, state: GameState, sound: SoundPlayer, onBack: () -> Unit) {
+fun GameScreen(
+    controller: GameController,
+    state: GameState,
+    sound: SoundPlayer,
+    boardTheme: BoardThemePreference,
+    onOpenBoardChooser: () -> Unit,
+    onBack: () -> Unit,
+) {
+    val context = LocalContext.current
+    val haptic = LocalHapticFeedback.current
+    val isTv = remember(context) { context.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK) }
+    val reduceMotion = remember(context) {
+        runCatching {
+            Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
+        }.getOrDefault(false)
+    }
+
     val shown = controller.shown
     val step = shown?.step
     var settled by remember(shown?.id) { mutableStateOf(shown == null || shown.id <= controller.settled) }
     val progress = remember(shown?.id) { Animatable(if (settled) 1f else 0f) }
+    val captureProgress = remember(shown?.id) { Animatable(if (settled) 1f else 0f) }
+    val impactProgress = remember(shown?.id) { Animatable(1f) }
+    var skipRequested by remember(shown?.id) { mutableStateOf(false) }
+
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val scope = rememberCoroutineScope()
-    // A token home: sparks on its home triangle, played beside the game, never holding it up.
     var burst by remember { mutableStateOf<LudoColor?>(null) }
     val burstProgress = remember { Animatable(1f) }
 
-    // Shows the last roll or move, then plays for the computer. Stops while the app is in the background.
+    // Turn light elapsed clock: runs ONLY up to 6 s after a turn/step, then stops completely (0% idle CPU).
+    var turnElapsedMs by remember(state.turn, shown?.id) { mutableLongStateOf(0L) }
+    var prevTurnColor by remember { mutableStateOf<LudoColor?>(null) }
+    LaunchedEffect(state.turn, shown?.id, reduceMotion, state.phase) {
+        if (reduceMotion || state.phase == Phase.OVER) {
+            turnElapsedMs = LifelikeMotion.TURN_REST_MILLIS
+            return@LaunchedEffect
+        }
+        val startedAt = withFrameNanos { it }
+        while (true) {
+            val now = withFrameNanos { it }
+            val elapsed = (now - startedAt) / 1_000_000L
+            if (elapsed >= LifelikeMotion.TURN_REST_MILLIS) {
+                turnElapsedMs = LifelikeMotion.TURN_REST_MILLIS
+                break
+            }
+            turnElapsedMs = elapsed
+        }
+    }
+
+    // Plays optional gentle turn chime when control passes to a human seat.
+    LaunchedEffect(state.turn, state.phase) {
+        if (state.phase == Phase.ROLL && state.player(state.turn).kind == PlayerKind.HUMAN && prevTurnColor != null && prevTurnColor != state.turn) {
+            sound.playYourTurn()
+        }
+        prevTurnColor = state.turn
+    }
+
+    // Shows roll/move + simultaneous capture run-back, supporting instant tap-to-skip.
     LaunchedEffect(shown?.id, state) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-            if (!settled && step != null && shown != null) {
+            if (!settled && step != null) {
                 val move = step.move
-                val millis = move?.let { (it.path.size - 1) * STEP_MILLIS } ?: ROLL_MILLIS
+                val millis = if (reduceMotion) {
+                    LifelikeMotion.CAPTURE_REDUCE_MOTION_MILLIS.toInt()
+                } else {
+                    move?.let { (it.path.size - 1) * STEP_MILLIS } ?: ROLL_MILLIS
+                }
                 val events = GameEvents.of(shown.before, step)
-                if (move == null) sound.play(Sound.ROLL)
+                if (move == null) {
+                    sound.play(Sound.ROLL)
+                    if (!reduceMotion) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                }
                 if (events.any { it is GameEvent.Entered }) sound.play(Sound.ENTER)
-                // A soft step each time the token lands on a square on its way.
+
                 var landed = 0
                 progress.animateTo(1f, tween(millis, easing = LinearEasing)) {
-                    if (move != null && move.path.first() != Position.YARD) {
+                    if (skipRequested) {
+                        scope.launch { progress.snapTo(1f) }
+                    } else if (!reduceMotion && move != null && move.path.first() != Position.YARD) {
                         val now = (value * (move.path.size - 1) + 0.001f).toInt()
                         if (now > landed) {
+                            sound.playHop(landed)
                             landed = now
-                            sound.play(Sound.HOP)
                         }
                     }
                 }
+
+                // Capture moment: impact ring + knock sound/vibration + simultaneous run home (<= 0.9 s).
+                if (move != null && move.captured.isNotEmpty() && !skipRequested) {
+                    sound.play(Sound.HISS)
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    if (!reduceMotion) {
+                        scope.launch {
+                            impactProgress.snapTo(0f)
+                            impactProgress.animateTo(1f, tween(220, easing = LinearEasing))
+                        }
+                        delay(LifelikeMotion.CAPTURE_IMPACT_MILLIS)
+                    }
+                    if (!skipRequested) {
+                        val runMs = LifelikeMotion.captureReturnDurationMs(move.captured, reduceMotion).toInt()
+                        captureProgress.animateTo(1f, tween(runMs, easing = LinearEasing)) {
+                            if (skipRequested) scope.launch { captureProgress.snapTo(1f) }
+                        }
+                    }
+                }
+
                 controller.settled = shown.id
                 settled = true
                 when {
                     events.any { it is GameEvent.Won } -> sound.play(Sound.WIN)
-                    events.any { it is GameEvent.Capture } -> sound.play(Sound.HISS)
                     events.any { it is GameEvent.Home } -> sound.play(Sound.HOME)
                     events.any { it is GameEvent.Safe } -> sound.play(Sound.SAFE)
                 }
@@ -139,7 +222,7 @@ fun GameScreen(controller: GameController, state: GameState, sound: SoundPlayer,
                         burstProgress.animateTo(1f, tween(BURST_MILLIS, easing = LinearEasing))
                     }
                 }
-                if (step.move == null && step.outcome != Outcome.CHOOSE) delay(READ_MILLIS)
+                if (!skipRequested && step.move == null && step.outcome != Outcome.CHOOSE) delay(READ_MILLIS)
             }
             val computer = state.player(state.turn).kind == PlayerKind.COMPUTER
             val only = if (state.rules.autoMove) Ludo.distinctMoves(state).singleOrNull() else null
@@ -156,124 +239,186 @@ fun GameScreen(controller: GameController, state: GameState, sound: SoundPlayer,
         }
     }
 
+    val skipAnimation = {
+        if (!settled) {
+            skipRequested = true
+            scope.launch {
+                progress.snapTo(1f)
+                captureProgress.snapTo(1f)
+                impactProgress.snapTo(1f)
+            }
+        }
+    }
+
     val human = settled && state.player(state.turn).kind == PlayerKind.HUMAN
     val choices = if (human && state.phase == Phase.MOVE) Ludo.distinctMoves(state) else emptyList()
-    // While a move is shown, the board is the one before it, so a captured token waits for the capture.
     val board = if (!settled && shown != null) shown.before else state
-    // The die stays with the one who rolled until the roll has been seen.
     val roller = if (!settled && step != null) step.player else state.turn.takeIf { state.phase != Phase.OVER }
+    val humanCount = state.players.count { it.kind == PlayerKind.HUMAN }
 
     val names = controller.names(state)
     val called = @Composable { color: LudoColor -> playerName(color, names) }
     val spoken = @Composable { color: LudoColor -> spokenName(color, names) }
     val scroll = rememberScrollState()
-    // A pixel or two over from rounding is nothing to scroll (LD-003).
-    val slack = with(LocalDensity.current) { 4.dp.roundToPx() }
+    val density = LocalDensity.current
+    val slack = with(density) { 4.dp.roundToPx() }
     val scrolls by remember(slack) { derivedStateOf { scroll.maxValue in slack until Int.MAX_VALUE } }
-    val pad = @Composable { color: LudoColor, large: Boolean, modifier: Modifier ->
-        if (color in state.rules.mode.colors) {
-            PlayerPad(
-                state = board,
-                color = color,
-                name = called(color),
-                spoken = spoken(color),
-                active = color == roller,
-                die = if (settled) state.die.takeIf { state.phase == Phase.MOVE } else step?.die,
-                rolling = if (!settled && step?.move == null) progress::value else null,
-                onRoll = if (human && state.phase == Phase.ROLL && color == state.turn) controller::roll else null,
-                large = large,
-                scrolls = scrolls,
-                modifier = modifier,
-            )
-        } else {
-            Spacer(modifier)
-        }
-    }
+    val resolvedBg = boardTheme.resolvedBackground
+
     val status = @Composable { modifier: Modifier ->
-        Column(modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }, horizontalAlignment = Alignment.CenterHorizontally) {
-            val done = step.takeIf { settled }
-            val now = if (settled) state else board
-            Text(
-                done?.let { eventText(it, called) }.orEmpty(),
-                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, minLines = 1,
-                modifier = done?.let { Modifier.spokenAs(eventText(it, spoken)) } ?: Modifier,
-            )
-            Text(
-                promptText(now, called),
-                style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center,
-                modifier = Modifier.testTag("prompt").spokenAs(promptText(now, spoken)),
-            )
+        Surface(
+            modifier = modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f),
+            shape = MaterialTheme.shapes.medium,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        ) {
+            Column(Modifier.padding(horizontal = 12.dp, vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                val done = step.takeIf { settled }
+                val now = if (settled) state else board
+                Text(
+                    done?.let { eventText(it, called) }.orEmpty(),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    minLines = 1,
+                    modifier = done?.let { Modifier.spokenAs(eventText(it, spoken)) } ?: Modifier,
+                )
+                Text(
+                    promptText(now, called),
+                    style = MaterialTheme.typography.titleMedium,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.testTag("prompt").spokenAs(promptText(now, spoken)),
+                )
+            }
         }
     }
+
     val tokens = board.player(board.movingColor).tokens
     val inYard = stringResource(R.string.token_yard)
     val onWay = tokens.map { stringResource(R.string.token_track, stepsToHome(it).toString()) }
-    val cloth = @Composable { modifier: Modifier ->
-        BoardView(
-            state = board,
-            move = step?.move.takeIf { !settled },
-            moveProgress = progress::value,
-            choices = choices,
-            describe = { if (tokens[it] == Position.YARD) inYard else onWay[it] },
-            onChoose = controller::move,
-            burst = burst,
-            burstProgress = burstProgress::value,
-            scrolls = scrolls,
-            modifier = modifier.testTag("board"),
-        )
-    }
 
-    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-        Column(Modifier.safeDrawingPadding()) {
-            TopBar(modeName(state.rules.mode), onBack) {
-                SoundToggle(sound.on, stringResource(R.string.settings_sound), sound::set)
+    Box(Modifier.fillMaxSize()) {
+        // Layer (a): seamless repeating theme background filling any screen ratio without stretching.
+        ThemeBackground(resolvedBg, Modifier.fillMaxSize())
+
+        Column(Modifier.fillMaxSize().safeDrawingPadding()) {
+            // Clean subtle top bar scrim so controls remain crisp over every background.
+            Surface(color = MaterialTheme.colorScheme.surface.copy(alpha = 0.82f)) {
+                TopBar(modeName(state.rules.mode), onBack) {
+                    val boardLabel = stringResource(R.string.board_choose)
+                    IconButton(onClick = onOpenBoardChooser, modifier = Modifier.testTag("open-themes").semantics { contentDescription = boardLabel }) {
+                        BoardSwatchDot(boardTheme.current, Modifier.size(24.dp))
+                    }
+                    SoundToggle(sound.on, stringResource(R.string.settings_sound), sound::set)
+                }
             }
-            BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 12.dp)) {
-                val (room, height) = maxWidth to maxHeight
-                if (room > height) {
-                    // Wide: the pads stand beside the board, next to their own yards.
-                    val side = minOf(height - 12.dp, room - 336.dp)
-                    Row(Modifier.fillMaxSize().padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally)) {
-                        val large = side >= LARGE_BOARD
-                        val apart = Arrangement.spacedBy(12.dp)
+
+            BoxWithConstraints(Modifier.fillMaxSize()) {
+                val metrics = computeResponsiveMetrics(maxWidth.value, maxHeight.value, density.fontScale)
+                val sideDp = metrics.boardSideDp.dp
+                val marginDp = metrics.marginDp.dp
+                val dieSize = metrics.dieSizeDp.dp
+                val badgeSize = metrics.badgeSizeDp.dp
+                val arrowSize = metrics.arrowSizeDp.dp
+                val padPadding = metrics.padPaddingDp.dp
+                val rotateTop = LifelikeMotion.shouldRotateTopNames(state.rules.mode, humanCount, metrics.isWide, isTv)
+
+                val boardView = @Composable { modifier: Modifier ->
+                    BoardView(
+                        state = board,
+                        move = step?.move.takeIf { !settled },
+                        moveProgress = progress::value,
+                        captureProgress = captureProgress::value,
+                        impactProgress = impactProgress::value,
+                        activeTurn = roller,
+                        turnLight = { LifelikeMotion.turnLightIntensity(turnElapsedMs, reduceMotion) },
+                        ringSpin = { (turnElapsedMs % 3000L) / 3000f },
+                        reduceMotion = reduceMotion,
+                        onSkipAnimation = skipAnimation,
+                        isAnimating = !settled,
+                        choices = choices,
+                        describe = { if (tokens[it] == Position.YARD) inYard else onWay[it] },
+                        onChoose = controller::move,
+                        burst = burst,
+                        burstProgress = burstProgress::value,
+                        scrolls = scrolls,
+                        modifier = modifier.testTag("board"),
+                    )
+                }
+
+                val pad = @Composable { color: LudoColor, modifier: Modifier ->
+                    if (color in state.rules.mode.colors) {
+                        val isLeftSide = color == LudoColor.RED || color == LudoColor.BLUE
+                        val isTopSeat = color == LudoColor.RED || color == LudoColor.GREEN
+                        PlayerPad(
+                            state = board,
+                            color = color,
+                            name = called(color),
+                            spoken = spoken(color),
+                            active = color == roller,
+                            turnLight = { LifelikeMotion.turnLightIntensity(turnElapsedMs, reduceMotion) },
+                            die = if (settled) state.die.takeIf { state.phase == Phase.MOVE } else step?.die,
+                            rolling = if (!settled && step?.move == null) progress::value else null,
+                            onRoll = if (human && state.phase == Phase.ROLL && color == state.turn) controller::roll else null,
+                            dieSize = dieSize,
+                            badgeSize = badgeSize,
+                            arrowSize = arrowSize,
+                            padPadding = padPadding,
+                            arrowPointsRight = isLeftSide,
+                            rotateName180 = rotateTop && isTopSeat,
+                            scrolls = scrolls,
+                            modifier = modifier,
+                        )
+                    } else {
+                        Spacer(modifier)
+                    }
+                }
+
+                if (metrics.isWide) {
+                    Row(
+                        Modifier.fillMaxSize().padding(horizontal = marginDp, vertical = marginDp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
                         Column(
-                            Modifier.weight(1f).fillMaxHeight().verticalScroll(scroll).heightIn(min = height - 12.dp),
+                            Modifier.weight(1f).fillMaxHeight().verticalScroll(scroll),
                             verticalArrangement = Arrangement.SpaceBetween,
                         ) {
-                            Column(verticalArrangement = apart) {
-                                pad(LudoColor.RED, large, Modifier.fillMaxWidth())
-                                if (large) status(Modifier.fillMaxWidth())
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                pad(LudoColor.RED, Modifier.fillMaxWidth())
+                                if (sideDp >= 520.dp) status(Modifier.fillMaxWidth())
                             }
-                            Column(Modifier.padding(top = 12.dp), verticalArrangement = apart) {
-                                if (!large) status(Modifier.fillMaxWidth())
-                                pad(LudoColor.BLUE, large, Modifier.fillMaxWidth())
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                if (sideDp < 520.dp) status(Modifier.fillMaxWidth())
+                                pad(LudoColor.BLUE, Modifier.fillMaxWidth())
                             }
                         }
-                        cloth(Modifier.size(side))
-                        Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.SpaceBetween) {
-                            pad(LudoColor.GREEN, large, Modifier.fillMaxWidth())
-                            pad(LudoColor.YELLOW, large, Modifier.fillMaxWidth())
+                        boardView(Modifier.size(sideDp))
+                        Column(
+                            Modifier.weight(1f).fillMaxHeight(),
+                            verticalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            pad(LudoColor.GREEN, Modifier.fillMaxWidth())
+                            pad(LudoColor.YELLOW, Modifier.fillMaxWidth())
                         }
                     }
                 } else {
-                    val large = minOf(room, height - 336.dp) >= LARGE_BOARD
-                    val side = minOf(room, maxOf(height - if (large) 336.dp else 272.dp, 216.dp))
                     Column(
-                        Modifier.fillMaxSize().verticalScroll(scroll).heightIn(min = height),
-                        verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
+                        Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = marginDp, vertical = 6.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        val width = Modifier.width(maxOf(side, minOf(room, 360.dp)))
-                        Row(width, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            pad(LudoColor.RED, large, Modifier.weight(1f))
-                            pad(LudoColor.GREEN, large, Modifier.weight(1f))
+                        val rowWidth = Modifier.fillMaxWidth()
+                        Row(rowWidth, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            pad(LudoColor.RED, Modifier.weight(1f))
+                            pad(LudoColor.GREEN, Modifier.weight(1f))
                         }
-                        cloth(Modifier.size(side))
-                        Row(width, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            pad(LudoColor.BLUE, large, Modifier.weight(1f))
-                            pad(LudoColor.YELLOW, large, Modifier.weight(1f))
+                        boardView(Modifier.size(sideDp))
+                        Row(rowWidth, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            pad(LudoColor.BLUE, Modifier.weight(1f))
+                            pad(LudoColor.YELLOW, Modifier.weight(1f))
                         }
-                        status(Modifier.fillMaxWidth())
+                        status(Modifier.fillMaxWidth().padding(bottom = 4.dp))
                     }
                 }
             }
@@ -282,7 +427,7 @@ fun GameScreen(controller: GameController, state: GameState, sound: SoundPlayer,
     if (state.phase == Phase.OVER && settled) OverDialog(state, names, onAgain = controller::again, onNew = onBack)
 }
 
-/** A player's corner of the table: who sits there, how many tokens are home, and the die on their turn. */
+/** A player's corner dock: colour badge, name, tokens home, active turn light, corner die, and pointer arrow. */
 @Composable
 private fun PlayerPad(
     state: GameState,
@@ -290,96 +435,140 @@ private fun PlayerPad(
     name: String,
     spoken: String,
     active: Boolean,
+    turnLight: () -> Float,
     die: Int?,
     rolling: (() -> Float)?,
     onRoll: (() -> Unit)?,
-    large: Boolean,
+    dieSize: Dp,
+    badgeSize: Dp,
+    arrowSize: Dp,
+    padPadding: Dp,
+    arrowPointsRight: Boolean,
+    rotateName180: Boolean,
     scrolls: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val player = state.player(color)
-    val dieSize = if (large) LARGE_DIE else DIE
     val scheme = MaterialTheme.colorScheme
-    val colors = LocalBoardColors.current
+    val boardTheme = LocalBoardTheme.current
+    val playerColor = boardTheme.colors[color].fill
     val seat = seatName(state.rules.mode, color, player.kind)
     val description = stringResource(
         R.string.pad_describe, spoken, seat,
         player.tokens.count { it == Position.YARD }.toString(), player.homeCount.toString(),
     )
     val dieText = if (onRoll != null) stringResource(R.string.die_roll, spoken) else die?.let { stringResource(R.string.die_shows, it.toString()) }
+
     Surface(
         modifier = modifier.testTag("pad-${color.name}"),
         shape = MaterialTheme.shapes.medium,
-        color = if (active) scheme.surfaceContainerHighest else scheme.surface,
-        border = if (active) BorderStroke(2.dp, colors[color].fill) else BorderStroke(1.dp, scheme.outlineVariant),
+        color = if (active) {
+            scheme.surfaceContainerHighest.copy(alpha = 0.96f)
+        } else {
+            scheme.surface.copy(alpha = 0.90f)
+        },
+        border = if (active) {
+            BorderStroke(2.5.dp, playerColor)
+        } else {
+            BorderStroke(1.dp, scheme.outlineVariant)
+        },
     ) {
         Box(
             Modifier
-                // clickable keeps the keyboard and the screen reader; the quick tap is there first for pen and finger.
                 .then(if (scrolls) Modifier else Modifier.quickTap(press = true) { onRoll?.invoke(); onRoll != null })
-                // The die counts at a finger's first touch too, so the system must not take that touch for Back.
                 .then(if (onRoll != null && !scrolls) Modifier.systemGestureExclusion() else Modifier)
                 .then(if (onRoll != null) Modifier.clickable(role = Role.Button, onClick = onRoll).testTag("roll") else Modifier)
-                .padding(if (large) 12.dp else 8.dp),
+                .padding(padPadding),
         ) {
+            if (active) {
+                // Soft active turn wash matching the board yard glow (read strictly in draw phase).
+                Canvas(Modifier.matchParentSize()) {
+                    drawRect(playerColor.copy(alpha = 0.16f * turnLight()))
+                }
+            }
             Column(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { contentDescription = description }) {
-                // The name has the whole width, also over the die; a wide one gets smaller, not shorter.
-                val style = if (large) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleSmall
+                val style = if (dieSize >= 64.dp) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleSmall
                 val line = with(LocalDensity.current) { style.lineHeight.toDp() }
-                Row(Modifier.heightIn(min = line), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    TokenBadge(color, Modifier.size(if (large) 28.dp else 20.dp))
+                Row(
+                    Modifier
+                        .heightIn(min = line)
+                        .then(if (rotateName180) Modifier.rotate(180f) else Modifier),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    TokenBadge(color, Modifier.size(badgeSize))
                     Text(
                         name,
                         style = style,
                         autoSize = TextAutoSize.StepBased(minFontSize = 6.sp, maxFontSize = style.fontSize, stepSize = 0.5.sp),
-                        maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
-                Column(Modifier.heightIn(min = dieSize).padding(end = if (active) dieSize + 8.dp else 0.dp), verticalArrangement = Arrangement.Center) {
-                    Text(seat, style = if (large) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
-                    // One mark for each token, filled when it is home.
+                Column(
+                    Modifier
+                        .heightIn(min = dieSize)
+                        .padding(end = if (active) dieSize + 4.dp else 0.dp),
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Text(
+                        seat,
+                        style = if (dieSize >= 64.dp) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.bodySmall,
+                        color = scheme.onSurfaceVariant,
+                    )
                     Canvas(Modifier.padding(top = 4.dp).size(width = 52.dp, height = 8.dp)) {
                         for (i in 0 until Board.TOKENS) {
                             val at = Offset(size.height / 2 + i * 14.dp.toPx(), size.height / 2)
                             drawDiamond(at, size.height / 2, if (i < player.homeCount) scheme.onSurface else scheme.outline)
-                            if (i >= player.homeCount) drawDiamond(at, size.height / 2 - 1.5.dp.toPx(), if (active) scheme.surfaceContainerHighest else scheme.surface)
+                            if (i >= player.homeCount) drawDiamond(at, size.height / 2 - 1.5.dp.toPx(), scheme.surface)
                         }
                     }
                 }
             }
+
             if (active) {
                 val turn = rolling?.invoke() ?: 1f
-                // The faces that go by while the die rolls; the last one is the roll.
                 val face = if (die == null) 5 else if (turn < 0.85f) (die + (turn * 7).toInt()) % 6 + 1 else die
                 val ready = onRoll != null
-                Canvas(
-                    Modifier.align(Alignment.BottomEnd).size(dieSize).rotate(if (rolling == null) 0f else turn * 360f)
-                        .semantics { dieText?.let { contentDescription = it } },
+                Row(
+                    Modifier.align(Alignment.BottomEnd),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
-                    drawDie(
-                        pips = face,
-                        face = if (ready) scheme.primary else colors.thread,
-                        ink = if (ready) scheme.onPrimary else LightInk,
-                        rim = if (ready) scheme.primary else colors.mark,
-                    )
+                    if (arrowPointsRight) {
+                        Canvas(Modifier.size(width = arrowSize * 0.65f, height = arrowSize)) {
+                            drawTurnArrow(Gold, pointLeft = false)
+                        }
+                    }
+                    Canvas(
+                        Modifier
+                            .size(dieSize)
+                            .rotate(if (rolling == null) 0f else turn * 360f)
+                            .semantics { dieText?.let { contentDescription = it } },
+                    ) {
+                        drawLifelikeDie(
+                            pips = face,
+                            theme = boardTheme,
+                            ready = ready,
+                            accent = scheme.primary,
+                            onAccent = scheme.onPrimary,
+                            tumbleProgress = if (rolling != null) turn else null,
+                        )
+                    }
+                    if (!arrowPointsRight) {
+                        Canvas(Modifier.size(width = arrowSize * 0.65f, height = arrowSize)) {
+                            drawTurnArrow(Gold, pointLeft = true)
+                        }
+                    }
                 }
             }
         }
     }
 }
 
-private val DIE = 44.dp
-
-/** On a tablet the board leaves room for a die that is easy to hit from across the table. */
-private val LARGE_DIE = 72.dp
-private val LARGE_BOARD = 560.dp
-
-/** A thrown die is ivory with dark dots in both themes. */
-private val LightInk = Color(0xFF1F1B16)
-
 /**
- * The result, over a celebration: confetti in the winners' colours, a trophy and, when the one person at the
- * table won, "You won!". One animation of [CELEBRATION_MILLIS] that only the drawing reads.
+ * The win celebration dialog: confetti, trophy, places, and tap-to-skip / play again.
  */
 @Composable
 private fun OverDialog(state: GameState, names: Map<LudoColor, String>, onAgain: () -> Unit, onNew: () -> Unit) {
@@ -391,7 +580,6 @@ private fun OverDialog(state: GameState, names: Map<LudoColor, String>, onAgain:
     val party = remember { Animatable(0f) }
     LaunchedEffect(Unit) { party.animateTo(1f, tween(CELEBRATION_MILLIS, easing = LinearEasing)) }
     Dialog(onDismissRequest = onNew, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        // A tap beside the card closes it, as before.
         Box(
             Modifier.fillMaxSize().safeDrawingPadding().pointerInput(Unit) { detectTapGestures { onNew() } },
             contentAlignment = Alignment.Center,
@@ -444,7 +632,6 @@ private fun OverDialog(state: GameState, names: Map<LudoColor, String>, onAgain:
                             )
                         }
                     }
-                    // Side by side when they fit, else one under the other (large text on a small phone).
                     FlowRow(
                         Modifier.fillMaxWidth().padding(top = 16.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),

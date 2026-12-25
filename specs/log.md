@@ -1,3 +1,7 @@
+# 2026-12-25
+
+* **Lifelike board (Spec 18) & `ks-core v0.36.0` (Spec 19)**: both boards (Cloth, Wood), all 17 original procedural themes, 3 background options (`Matches the board`, `Cloth`, `Wood`), live theme chooser with TV D-pad support, cached size-matched board bitmaps (up to 2048 px), upright/themed shaded tokens and 3D dice with corner arrow, simultaneous capture run-back animation (`<= 0.9 s`, tap-to-skip, Reduce Motion), 6 s resting turn light, 4 synthesized wooden dice roll variants + rising hop pitch + optional turn chime (off by default), continuous responsive scaling across phone / 12.1-inch tablet / split screen / Google TV, EN/HI strings, `ks-utility` bumped to `v0.36.0`, and `test-suite/` added.
+
 # 2026-12-20
 
 * **Pen, touch and the tablet**: taps of their own for pen and finger, a quicker pace, larger pads and board on a tablet, and the new first screen in two columns ([Screens](screens.md)); `LD-003`, `LD-004`; `QuickTapTest` in [Testing](testing.md).

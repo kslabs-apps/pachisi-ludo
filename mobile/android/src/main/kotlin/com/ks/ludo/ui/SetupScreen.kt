@@ -108,7 +108,13 @@ private val Mode.seats: List<LudoColor>
 
 /** The first screen: go on with the last game, or agree on a new one. */
 @Composable
-fun SetupScreen(game: GameController, onPlay: () -> Unit, onSettings: () -> Unit) {
+fun SetupScreen(
+    game: GameController,
+    boardTheme: BoardThemePreference,
+    onOpenBoardChooser: () -> Unit,
+    onPlay: () -> Unit,
+    onSettings: () -> Unit,
+) {
     var setup by rememberSaveable(stateSaver = SetupSaver) { mutableStateOf(game.setup) }
     var confirm by rememberSaveable { mutableStateOf(false) }
     val rules = setup.rules
@@ -198,6 +204,27 @@ fun SetupScreen(game: GameController, onPlay: () -> Unit, onSettings: () -> Unit
             }
         }
     }
+    val boardPicker = @Composable {
+        Surface(
+            onClick = onOpenBoardChooser,
+            modifier = Modifier.fillMaxWidth().testTag("setup-board-chooser"),
+            shape = MaterialTheme.shapes.medium,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        ) {
+            Row(
+                Modifier.heightIn(min = 52.dp).padding(horizontal = 14.dp, vertical = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                BoardSwatchDot(boardTheme.current, Modifier.size(30.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.board_choose), style = MaterialTheme.typography.bodyLarge)
+                    Text(stringResource(boardTheme.current.nameRes), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Text("›", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
     // With a game to continue, that is the main thing to do; a new one steps back.
     val play = @Composable { modifier: Modifier ->
         val button = modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("start")
@@ -227,6 +254,7 @@ fun SetupScreen(game: GameController, onPlay: () -> Unit, onSettings: () -> Unit
                             Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = apart) { who(columns, true) }
                             Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = apart) {
                                 out(columns)
+                                boardPicker()
                                 SectionTitle(stringResource(R.string.setup_rules))
                                 house()
                                 if (roomy) {
@@ -253,6 +281,7 @@ fun SetupScreen(game: GameController, onPlay: () -> Unit, onSettings: () -> Unit
                         resume(false)
                         who(2, false)
                         out(2)
+                        boardPicker()
                         val on = listOfNotNull(rules.threeSixes, rules.captureToEnter, rules.partnerCarryOver.takeIf { rules.mode == Mode.TEAMS }, rules.autoMove)
                         Expander(
                             stringResource(R.string.setup_rules),

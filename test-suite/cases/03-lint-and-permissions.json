@@ -1,0 +1,11 @@
+{
+  "id": "03-lint-and-permissions",
+  "title": "Android lint (warnings as errors), no-internet permission checks, and play compile",
+  "devices": ["android", "google-tv"],
+  "run": "./gradlew --no-daemon --max-workers=2 :mobile:android:lintDebug :mobile:android:checkNoInternetDebug :mobile:android:checkNoInternetPlay :mobile:android:compilePlayKotlin",
+  "expect": ["BUILD SUCCESSFUL"],
+  "seconds": 240,
+  "level": "core",
+  "paths": ["mobile/android/**"],
+  "from": "constraints.md / Spec 19"
+}

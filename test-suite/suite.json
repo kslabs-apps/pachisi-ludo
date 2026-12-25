@@ -1,0 +1,6 @@
+{
+  "app": "pachisi-ludo",
+  "devices": ["android", "google-tv"],
+  "maxDeviceSeconds": 1200,
+  "maxTotalSeconds": 1800
+}

@@ -1,0 +1,11 @@
+{
+  "id": "05-dev-apk-build",
+  "title": "Build debug DEV APK and minified DEV release APK",
+  "devices": ["android", "google-tv"],
+  "run": "./gradlew --no-daemon --max-workers=2 :mobile:android:assembleDebug :mobile:android:assembleRelease -PksVariant=dev",
+  "expect": ["BUILD SUCCESSFUL"],
+  "seconds": 240,
+  "level": "core",
+  "paths": ["mobile/android/**", "shared/**"],
+  "from": "Spec 18 / Spec 19"
+}

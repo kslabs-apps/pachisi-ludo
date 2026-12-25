@@ -15,6 +15,7 @@ import com.ks.ludo.ui.GameScreen
 import com.ks.ludo.ui.LudoTheme
 import com.ks.ludo.ui.SettingsScreen
 import com.ks.ludo.ui.SetupScreen
+import com.ks.ludo.ui.ThemeChooserDialog
 
 private enum class Screen { SETUP, GAME, SETTINGS }
 
@@ -28,8 +29,9 @@ class MainActivity : AppCompatActivity() {
         volumeControlStream = AudioManager.STREAM_MUSIC
         app.updater.attach(this)
         setContent {
-            LudoTheme {
+            LudoTheme(app.boardTheme.current) {
                 var screen by rememberSaveable { mutableStateOf(Screen.SETUP) }
+                var showBoardChooser by rememberSaveable { mutableStateOf(false) }
                 val toSetup = {
                     app.game.clear()
                     screen = Screen.SETUP
@@ -39,15 +41,32 @@ class MainActivity : AppCompatActivity() {
                 SideEffect { app.playing = screen == Screen.GAME }
                 when {
                     screen == Screen.SETTINGS -> SettingsScreen(
-                        app.theme, app.sound, onBack = toSetup, updates = { app.updater.Section() },
+                        theme = app.theme,
+                        boardTheme = app.boardTheme,
+                        sound = app.sound,
+                        onOpenBoardChooser = { showBoardChooser = true },
+                        onBack = toSetup,
+                        updates = { app.updater.Section() },
                         onDemo = if (BuildConfig.DEV) { demo -> app.game.start(demo.setup, demo.state()); screen = Screen.GAME } else null,
                     )
-                    screen == Screen.GAME && game != null -> GameScreen(app.game, game, app.sound, onBack = toSetup)
+                    screen == Screen.GAME && game != null -> GameScreen(
+                        controller = app.game,
+                        state = game,
+                        sound = app.sound,
+                        boardTheme = app.boardTheme,
+                        onOpenBoardChooser = { showBoardChooser = true },
+                        onBack = toSetup,
+                    )
                     else -> SetupScreen(
                         game = app.game,
+                        boardTheme = app.boardTheme,
+                        onOpenBoardChooser = { showBoardChooser = true },
                         onPlay = { screen = Screen.GAME },
                         onSettings = { screen = Screen.SETTINGS },
                     )
+                }
+                if (showBoardChooser) {
+                    ThemeChooserDialog(preference = app.boardTheme, onDismiss = { showBoardChooser = false })
                 }
                 app.updater.Popup()
             }

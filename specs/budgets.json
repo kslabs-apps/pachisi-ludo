@@ -1,12 +1,15 @@
 {
-  "about": "Pachisi Ludo release artifact size budgets (KS-Suite specs/performance-budgets.md).",
-  "updated": "2026-12-24",
+  "about": "Pachisi Ludo release artifact size budgets (KS-Suite specs/performance-budgets.md; Spec 18 allows up to 7.5 MB + sounds).",
+  "updated": "2026-12-25",
   "budgets": {
-    "androidApk": 1761422
+    "androidApk": 1860000
   },
   "sizes": {
     "production v1.2.0": {
       "androidApk": 1761422
+    },
+    "dev spec18 feat/spec18-lifelike-board": {
+      "androidApk": 1803265
     }
   }
 }

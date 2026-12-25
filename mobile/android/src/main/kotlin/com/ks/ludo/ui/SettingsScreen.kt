@@ -1,14 +1,19 @@
 package com.ks.ludo.ui
 
 import androidx.appcompat.app.AppCompatDelegate
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -19,6 +24,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -29,8 +35,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.core.os.LocaleListCompat
 import com.ks.ludo.BuildConfig
@@ -43,7 +50,9 @@ import com.ks.utility.theme.ThemePreference
 @Composable
 fun SettingsScreen(
     theme: ThemePreference,
+    boardTheme: BoardThemePreference,
     sound: SoundPlayer,
+    onOpenBoardChooser: () -> Unit,
     onBack: () -> Unit,
     /** "Updates"; nothing in the Google Play build. */
     updates: @Composable () -> Unit,
@@ -55,9 +64,28 @@ fun SettingsScreen(
         Column(Modifier.safeDrawingPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
             TopBar(stringResource(R.string.common_settings), onBack)
             Column(
-                Modifier.widthIn(max = 600.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
+                Modifier.widthIn(max = 640.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
+                Surface(
+                    onClick = onOpenBoardChooser,
+                    modifier = Modifier.fillMaxWidth().testTag("settings-board-chooser"),
+                    shape = MaterialTheme.shapes.medium,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                ) {
+                    Row(
+                        Modifier.heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        BoardSwatchDot(boardTheme.current, Modifier.size(32.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(stringResource(R.string.board_choose), style = MaterialTheme.typography.bodyLarge)
+                            Text(stringResource(boardTheme.current.nameRes), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Text("›", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
                 DropDown(
                     label = stringResource(R.string.common_language),
                     options = listOf(
@@ -88,6 +116,27 @@ fun SettingsScreen(
                     tag = "sound",
                     onSelect = sound::set,
                 )
+                Surface(
+                    shape = MaterialTheme.shapes.medium,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                ) {
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .toggleable(sound.turnChimeOn, role = Role.Switch, onValueChange = sound::setTurnChime)
+                            .heightIn(min = 56.dp)
+                            .padding(horizontal = 16.dp, vertical = 10.dp)
+                            .testTag("turn-chime"),
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(stringResource(R.string.settings_turn_chime), style = MaterialTheme.typography.bodyLarge)
+                            Hint(stringResource(R.string.settings_turn_chime_hint))
+                        }
+                        Switch(sound.turnChimeOn, onCheckedChange = null)
+                    }
+                }
                 updates()
                 // DEV builds only: start where a capture, a token home and the win come within a few rolls.
                 if (onDemo != null) {

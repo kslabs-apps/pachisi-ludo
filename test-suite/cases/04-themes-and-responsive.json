@@ -1,0 +1,11 @@
+{
+  "id": "04-themes-and-responsive",
+  "title": "All 19 boards x 3 backgrounds registry, fallback, and responsive sizing math",
+  "devices": ["android", "google-tv"],
+  "run": "./gradlew --no-daemon --max-workers=2 :mobile:android:testDebugUnitTest --tests com.ks.ludo.ui.BoardThemesTest --tests com.ks.ludo.ui.LifelikeMotionTest",
+  "expect": ["BUILD SUCCESSFUL"],
+  "seconds": 90,
+  "level": "changed",
+  "paths": ["mobile/android/src/main/kotlin/com/ks/ludo/ui/**"],
+  "from": "Spec 18 §2b & §2c"
+}

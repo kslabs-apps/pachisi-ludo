@@ -1,0 +1,339 @@
+package com.ks.ludo.ui
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import com.ks.ludo.R
+import com.ks.ludo.engine.Board
+import com.ks.ludo.engine.LudoColor
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+/**
+ * Free, ad-free board & background chooser (Spec 18 §2b & §2c).
+ * Shows a live miniature board preview layered on the selected background, left/right cycling with
+ * full TV D-pad support, background selector, and a responsive swatch grid for all 19 entries.
+ * Safe to open and change live in the middle of a game.
+ */
+@Composable
+fun ThemeChooserDialog(
+    preference: BoardThemePreference,
+    onDismiss: () -> Unit,
+) {
+    val selectedBoard = preference.current
+    val bgMode = preference.backgroundMode
+    val resolvedBg = BoardThemes.resolveBackground(selectedBoard, bgMode)
+    val index = BoardThemes.indexOf(selectedBoard)
+
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        BoxWithConstraints(
+            Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.56f))
+                .safeDrawingPadding()
+                .padding(16.dp)
+                .onKeyEvent { event ->
+                    if (event.type == KeyEventType.KeyUp) {
+                        when (event.key) {
+                            Key.DirectionLeft -> {
+                                preference.setBoard(BoardThemes.step(selectedBoard, -1))
+                                true
+                            }
+                            Key.DirectionRight -> {
+                                preference.setBoard(BoardThemes.step(selectedBoard, +1))
+                                true
+                            }
+                            else -> false
+                        }
+                    } else false
+                },
+            contentAlignment = Alignment.Center,
+        ) {
+            val wide = maxWidth > 720.dp && maxWidth > maxHeight
+            Surface(
+                modifier = Modifier
+                    .widthIn(min = 280.dp, max = if (wide) 980.dp else 560.dp)
+                    .heightIn(max = maxHeight)
+                    .testTag("theme-chooser"),
+                shape = MaterialTheme.shapes.extraLarge,
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outlineVariant),
+            ) {
+                if (wide) {
+                    Row(
+                        Modifier.padding(20.dp),
+                        horizontalArrangement = Arrangement.spacedBy(24.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        BoardThemePreview(
+                            theme = selectedBoard,
+                            bg = resolvedBg,
+                            modifier = Modifier.weight(1f).aspectRatio(1f).heightIn(max = 460.dp),
+                        )
+                        Column(
+                            Modifier.weight(1.1f).verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            ChooserControls(selectedBoard, index, bgMode, preference, onDismiss)
+                        }
+                    }
+                } else {
+                    Column(
+                        Modifier.verticalScroll(rememberScrollState()).padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Text(
+                            stringResource(R.string.board_choose),
+                            style = MaterialTheme.typography.titleLarge,
+                            modifier = Modifier.fillMaxWidth().semantics { heading() },
+                            textAlign = TextAlign.Center,
+                        )
+                        BoardThemePreview(
+                            theme = selectedBoard,
+                            bg = resolvedBg,
+                            modifier = Modifier.fillMaxWidth(0.86f).widthIn(max = 340.dp).aspectRatio(1f),
+                        )
+                        ChooserControls(selectedBoard, index, bgMode, preference, onDismiss, showTitle = false)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ChooserControls(
+    selectedBoard: BoardTheme,
+    index: Int,
+    bgMode: BoardBgMode,
+    preference: BoardThemePreference,
+    onDismiss: () -> Unit,
+    showTitle: Boolean = true,
+) {
+    val scheme = MaterialTheme.colorScheme
+    if (showTitle) {
+        Text(
+            stringResource(R.string.board_choose),
+            style = MaterialTheme.typography.headlineSmall,
+            modifier = Modifier.semantics { heading() },
+        )
+    }
+    Text(
+        stringResource(R.string.board_all_free),
+        style = MaterialTheme.typography.bodySmall,
+        color = scheme.onSurfaceVariant,
+    )
+
+    // Large left/right cycling row with theme name & position count.
+    Row(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        val prevDesc = stringResource(R.string.board_prev)
+        OutlinedButton(
+            onClick = { preference.setBoard(BoardThemes.step(selectedBoard, -1)) },
+            modifier = Modifier.heightIn(min = 48.dp).testTag("theme-prev")
+                .semantics { contentDescription = prevDesc },
+            shape = MaterialTheme.shapes.small,
+        ) { Text("‹", style = MaterialTheme.typography.titleLarge) }
+
+        Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                stringResource(selectedBoard.nameRes),
+                style = MaterialTheme.typography.titleMedium,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.testTag("theme-selected-name"),
+            )
+            Text(
+                "${index + 1} / ${BoardThemes.all.size}",
+                style = MaterialTheme.typography.bodySmall,
+                color = scheme.onSurfaceVariant,
+            )
+        }
+
+        val nextDesc = stringResource(R.string.board_next)
+        OutlinedButton(
+            onClick = { preference.setBoard(BoardThemes.step(selectedBoard, +1)) },
+            modifier = Modifier.heightIn(min = 48.dp).testTag("theme-next")
+                .semantics { contentDescription = nextDesc },
+            shape = MaterialTheme.shapes.small,
+        ) { Text("›", style = MaterialTheme.typography.titleLarge) }
+    }
+
+    // Background selector: Matches the board / Cloth / Wood.
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(stringResource(R.string.board_bg_title), style = MaterialTheme.typography.titleSmall, color = scheme.onSurfaceVariant)
+        FlowRow(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            BgChoice(BoardBgMode.MATCH_BOARD, R.string.board_bg_match, bgMode, preference::setBackground)
+            BgChoice(BoardBgMode.CLOTH, R.string.board_bg_cloth, bgMode, preference::setBackground)
+            BgChoice(BoardBgMode.WOOD, R.string.board_bg_wood, bgMode, preference::setBackground)
+        }
+    }
+
+    // Quick swatch jump strip across all 19 boards & themes.
+    FlowRow(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        for (entry in BoardThemes.all) {
+            val isChosen = entry.id == selectedBoard.id
+            val entryName = stringResource(entry.nameRes)
+            Surface(
+                modifier = Modifier
+                    .size(48.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .focusable()
+                    .clickable(role = Role.Button) { preference.setBoard(entry) }
+                    .semantics {
+                        contentDescription = entryName
+                        selected = isChosen
+                    }
+                    .testTag("theme-swatch-${entry.id}"),
+                shape = RoundedCornerShape(10.dp),
+                border = if (isChosen) BorderStroke(3.dp, scheme.primary) else BorderStroke(1.dp, scheme.outlineVariant),
+                color = entry.boardRim,
+            ) {
+                Canvas(Modifier.fillMaxSize().padding(4.dp)) {
+                    val half = size.width / 2f
+                    drawRect(entry.colors[LudoColor.RED].fill, Offset(0f, 0f), androidx.compose.ui.geometry.Size(half, half))
+                    drawRect(entry.colors[LudoColor.GREEN].fill, Offset(half, 0f), androidx.compose.ui.geometry.Size(half, half))
+                    drawRect(entry.colors[LudoColor.BLUE].fill, Offset(0f, half), androidx.compose.ui.geometry.Size(half, half))
+                    drawRect(entry.colors[LudoColor.YELLOW].fill, Offset(half, half), androidx.compose.ui.geometry.Size(half, half))
+                    drawCircle(entry.colors.cell, half * 0.42f, center)
+                    if (isChosen) drawCircle(entry.boardRim, half * 0.18f, center)
+                }
+            }
+        }
+    }
+
+    Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.End) {
+        Button(onClick = onDismiss, shape = MaterialTheme.shapes.small, modifier = Modifier.heightIn(min = 48.dp).testTag("theme-done")) {
+            Text(stringResource(R.string.board_done))
+        }
+    }
+}
+
+@Composable
+private fun BgChoice(mode: BoardBgMode, labelRes: Int, current: BoardBgMode, onSelect: (BoardBgMode) -> Unit) {
+    Choice(
+        text = stringResource(labelRes),
+        selected = mode == current,
+        onClick = { onSelect(mode) },
+        modifier = Modifier.testTag("bg-${mode.id}"),
+    )
+}
+
+/** Miniature live preview layering the baked board bitmap onto the chosen repeating background. */
+@Composable
+fun BoardThemePreview(theme: BoardTheme, bg: ResolvedBackground, modifier: Modifier = Modifier) {
+    var boardBitmap by remember { mutableStateOf<ImageBitmap?>(null) }
+    LaunchedEffect(theme.id) {
+        boardBitmap = withContext(Dispatchers.Default) { bakeBoardBitmap(theme, 512).asImageBitmap() }
+    }
+    Box(
+        modifier
+            .clip(MaterialTheme.shapes.large)
+            .background(bg.base),
+        contentAlignment = Alignment.Center,
+    ) {
+        ThemeBackground(bg, Modifier.fillMaxSize())
+        val image = boardBitmap
+        if (image != null) {
+            Box(Modifier.fillMaxSize().padding(18.dp), contentAlignment = Alignment.Center) {
+                Image(
+                    bitmap = image,
+                    contentDescription = stringResource(theme.nameRes),
+                    modifier = Modifier.fillMaxSize().aspectRatio(1f),
+                )
+                Canvas(Modifier.fillMaxSize().aspectRatio(1f)) {
+                    val unit = size.width / Board.SIZE
+                    drawLifelikeToken(LudoColor.RED, Offset(2.1f, 2.1f) * unit, unit * 0.62f, theme)
+                    drawLifelikeToken(LudoColor.GREEN, Offset(11.1f, 2.1f) * unit, unit * 0.62f, theme)
+                    drawLifelikeToken(LudoColor.YELLOW, Offset(12.9f, 12.9f) * unit, unit * 0.62f, theme)
+                    drawLifelikeToken(LudoColor.BLUE, Offset(2.1f, 12.9f) * unit, unit * 0.62f, theme)
+                    drawLifelikeToken(LudoColor.RED, Offset(3.5f, 6.5f) * unit, unit * 0.56f, theme)
+                    drawLifelikeToken(LudoColor.GREEN, Offset(8.5f, 3.5f) * unit, unit * 0.56f, theme)
+                }
+            }
+        }
+    }
+}
+
+/** Compact inline chip showing the active board theme swatch on Setup & Settings. */
+@Composable
+fun BoardSwatchDot(theme: BoardTheme, modifier: Modifier = Modifier) {
+    Canvas(modifier.size(28.dp)) {
+        val half = size.width / 2f
+        drawRoundRect(theme.boardRim, size = size, cornerRadius = androidx.compose.ui.geometry.CornerRadius(6.dp.toPx()))
+        val p = 3.dp.toPx()
+        val inner = (half - p).coerceAtLeast(1f)
+        drawRect(theme.colors[LudoColor.RED].fill, Offset(p, p), androidx.compose.ui.geometry.Size(inner, inner))
+        drawRect(theme.colors[LudoColor.GREEN].fill, Offset(half, p), androidx.compose.ui.geometry.Size(inner, inner))
+        drawRect(theme.colors[LudoColor.BLUE].fill, Offset(p, half), androidx.compose.ui.geometry.Size(inner, inner))
+        drawRect(theme.colors[LudoColor.YELLOW].fill, Offset(half, half), androidx.compose.ui.geometry.Size(inner, inner))
+    }
+}

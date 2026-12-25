@@ -1,0 +1,11 @@
+{
+  "id": "02-lang-and-suite-check",
+  "title": "EN/HI language glossary validation and ks-suite-check rehearsal",
+  "devices": ["android", "google-tv"],
+  "run": "node ks-utility/typescript/tools/lang.mjs check mobile/android/src/main/lang && node ks-utility/typescript/tools/suite-check.mjs . --rehearsal",
+  "expect": ["ks-suite-check: OK"],
+  "seconds": 30,
+  "level": "core",
+  "paths": ["mobile/android/src/main/lang/**", "ks-suite.json", "ks-suite-check.json"],
+  "from": "Spec 19 baseline"
+}

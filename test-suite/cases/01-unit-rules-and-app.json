@@ -1,0 +1,11 @@
+{
+  "id": "01-unit-rules-and-app",
+  "title": "Rules engine, app logic, sound synthesis, themes, and motion unit tests",
+  "devices": ["android", "google-tv"],
+  "run": "./gradlew --no-daemon --max-workers=2 :shared:test :mobile:android:testDebugUnitTest",
+  "expect": ["BUILD SUCCESSFUL"],
+  "seconds": 180,
+  "level": "core",
+  "paths": ["shared/**", "mobile/android/src/main/**", "mobile/android/src/test/**"],
+  "from": "Spec 18 / Spec 19 baseline"
+}
