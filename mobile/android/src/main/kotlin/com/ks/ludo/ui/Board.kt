@@ -183,6 +183,8 @@ fun BoardView(
     val theme = LocalBoardTheme.current
     val accent = MaterialTheme.colorScheme.primary
     val places = remember(state.players) { spots(state.players) }
+    // From the top down, so that a tall token never hides the sign of the one below it.
+    val drawn = remember(places) { places.entries.sortedBy { it.value.at.y } }
     val mover = state.movingColor
     val choose by rememberUpdatedState(onChoose)
     val skip by rememberUpdatedState(onSkipAnimation)
@@ -278,7 +280,7 @@ fun BoardView(
             val dashEffect = PathEffect.dashPathEffect(floatArrayOf(unit * 0.24f, unit * 0.16f), 0f)
 
             // Static tokens.
-            for ((who, spot) in places) {
+            for ((who, spot) in drawn) {
                 if (who == movingKey || who in returningKeys) continue
                 val center = boardOrigin + spot.at * unit
                 val tokenRadius = unit * 0.50f * spot.scale

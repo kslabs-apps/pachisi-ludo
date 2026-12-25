@@ -166,7 +166,7 @@ fun SetupScreen(
     val who = @Composable {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.setup_mode), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f).semantics { heading() })
-            if (setup.computers.size < rules.mode.seats.size) {
+            if ((rules.mode.seats - setup.computers).isNotEmpty()) {
                 TextButton(onClick = { editNames = !editNames }, modifier = Modifier.testTag("names").semantics { expandedState(editNames) { editNames = it } }) {
                     Text(stringResource(R.string.setup_names_edit))
                 }
@@ -323,7 +323,7 @@ private fun BoardPlace(theme: BoardTheme, onTable: Color, onClick: () -> Unit, m
     val label = stringResource(R.string.board_choose)
     val name = stringResource(theme.nameRes)
     BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
-        val side = minOf(maxWidth - 32.dp, maxHeight - 72.dp, 640.dp)
+        val side = minOf(maxWidth - 32.dp, maxHeight - 72.dp, 760.dp)
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (side >= SMALLEST_PICTURE) {
                 BoardPicture(

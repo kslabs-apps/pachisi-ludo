@@ -16,9 +16,9 @@ import kotlin.math.roundToInt
 
 /** How fast the game is shown (owner, 2026-12-25). Normal is Ludo King's pace; the rules know nothing of it. */
 enum class GameSpeed(val factor: Float, val label: String) {
-    NORMAL(1f, "1x"),
-    FAST(1.5f, "1.5x"),
-    FASTEST(2f, "2x"),
+    NORMAL(1f, "1×"),
+    FAST(1.5f, "1.5×"),
+    FASTEST(2f, "2×"),
     ;
 
     val next: GameSpeed get() = entries[(ordinal + 1) % entries.size]
