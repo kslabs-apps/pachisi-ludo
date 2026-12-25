@@ -326,7 +326,8 @@ fun GameScreen(
     val dieFocus = remember { FocusRequester() }
     val tokenFocus = remember { FocusRequester() }
     val boardFocus = remember { FocusRequester() }
-    val byKeys = isTv || inputMode.inputMode == InputMode.Keyboard
+    // Not `isTv`: after a tap or a mouse click a television cannot take the focus either, until the next key.
+    val byKeys = inputMode.inputMode == InputMode.Keyboard
     LaunchedEffect(byKeys, settled, state.turn, state.phase, choices, paused) {
         if (!byKeys || paused) return@LaunchedEffect
         withFrameNanos { }

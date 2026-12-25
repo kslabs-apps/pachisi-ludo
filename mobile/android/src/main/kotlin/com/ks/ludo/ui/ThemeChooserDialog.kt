@@ -38,6 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
@@ -49,6 +50,7 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -181,7 +183,9 @@ private fun ChooserControls(
     // Large left/right cycling row with theme name & position count. With a remote or a keyboard, left and right
     // change the board only while this row has the focus; up and down leave it (LD-006).
     val nextButton = remember { FocusRequester() }
-    LaunchedEffect(Unit) { runCatching { nextButton.requestFocus() } }
+    val firstBackground = remember { FocusRequester() }
+    val inputMode = LocalInputModeManager.current.inputMode
+    LaunchedEffect(inputMode) { runCatching { nextButton.requestFocus() } }
     Row(
         Modifier.fillMaxWidth().onPreviewKeyEvent { event ->
             val delta = when (event.key) {
@@ -198,7 +202,7 @@ private fun ChooserControls(
         val prevDesc = stringResource(R.string.board_prev)
         OutlinedButton(
             onClick = { preference.setBoard(BoardThemes.step(selectedBoard, -1)) },
-            modifier = Modifier.heightIn(min = 48.dp).testTag("theme-prev")
+            modifier = Modifier.focusProperties { down = firstBackground }.heightIn(min = 48.dp).testTag("theme-prev")
                 .semantics { contentDescription = prevDesc },
             shape = MaterialTheme.shapes.small,
         ) { Text("‹", style = MaterialTheme.typography.titleLarge) }
@@ -222,7 +226,7 @@ private fun ChooserControls(
         val nextDesc = stringResource(R.string.board_next)
         OutlinedButton(
             onClick = { preference.setBoard(BoardThemes.step(selectedBoard, +1)) },
-            modifier = Modifier.focusRequester(nextButton).heightIn(min = 48.dp).testTag("theme-next")
+            modifier = Modifier.focusRequester(nextButton).focusProperties { down = firstBackground }.heightIn(min = 48.dp).testTag("theme-next")
                 .semantics { contentDescription = nextDesc },
             shape = MaterialTheme.shapes.small,
         ) { Text("›", style = MaterialTheme.typography.titleLarge) }
@@ -236,7 +240,7 @@ private fun ChooserControls(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            BgChoice(BoardBgMode.MATCH_BOARD, R.string.board_bg_match, bgMode, preference::setBackground)
+            BgChoice(BoardBgMode.MATCH_BOARD, R.string.board_bg_match, bgMode, preference::setBackground, Modifier.focusRequester(firstBackground))
             BgChoice(BoardBgMode.CLOTH, R.string.board_bg_cloth, bgMode, preference::setBackground)
             BgChoice(BoardBgMode.WOOD, R.string.board_bg_wood, bgMode, preference::setBackground)
         }
@@ -293,12 +297,12 @@ private fun Done(modifier: Modifier, onDismiss: () -> Unit) {
 }
 
 @Composable
-private fun BgChoice(mode: BoardBgMode, labelRes: Int, current: BoardBgMode, onSelect: (BoardBgMode) -> Unit) {
+private fun BgChoice(mode: BoardBgMode, labelRes: Int, current: BoardBgMode, onSelect: (BoardBgMode) -> Unit, modifier: Modifier = Modifier) {
     Choice(
         text = stringResource(labelRes),
         selected = mode == current,
         onClick = { onSelect(mode) },
-        modifier = Modifier.testTag("bg-${mode.id}"),
+        modifier = modifier.testTag("bg-${mode.id}"),
     )
 }
 

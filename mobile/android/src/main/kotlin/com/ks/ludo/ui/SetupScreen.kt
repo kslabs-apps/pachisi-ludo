@@ -52,6 +52,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -60,13 +61,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -217,17 +223,25 @@ fun SetupScreen(
         }
     }
     // With a game to continue, that is the main thing to do; a new one steps back.
+    // With a remote or a keyboard one press starts the game.
+    val mainButton = remember { FocusRequester() }
+    val inputMode = LocalInputModeManager.current.inputMode
+    LaunchedEffect(inputMode) {
+        if (inputMode != InputMode.Keyboard) return@LaunchedEffect
+        withFrameNanos { }
+        runCatching { mainButton.requestFocus() }
+    }
     val play = @Composable {
         val shape = MaterialTheme.shapes.medium
         val going = game.inProgress
         if (going == null) {
-            Button(start, Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("start"), shape = shape) {
+            Button(start, Modifier.focusRequester(mainButton).fillMaxWidth().heightIn(min = 56.dp).testTag("start"), shape = shape) {
                 Text(stringResource(R.string.setup_start), style = MaterialTheme.typography.titleMedium)
             }
         } else {
             InProgress(going, game.names(going))
             val again = @Composable { modifier: Modifier ->
-                Button(onPlay, modifier.heightIn(min = 56.dp).testTag("resume"), shape = shape) { Text(stringResource(R.string.setup_resume_action), textAlign = TextAlign.Center) }
+                Button(onPlay, modifier.focusRequester(mainButton).heightIn(min = 56.dp).testTag("resume"), shape = shape) { Text(stringResource(R.string.setup_resume_action), textAlign = TextAlign.Center) }
             }
             val new = @Composable { modifier: Modifier ->
                 OutlinedButton({ confirm = true }, modifier.heightIn(min = 56.dp).testTag("start"), shape = shape) { Text(stringResource(R.string.over_setup), textAlign = TextAlign.Center) }

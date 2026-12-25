@@ -1,0 +1,11 @@
+{
+  "id": "06-device-lifelike-board",
+  "title": "Taps in mid-animation, remote control, game speeds and every board on a device",
+  "devices": ["android"],
+  "run": "adb shell am instrument -w -e class com.ks.ludo.LifelikeBoardTest com.ks.ludo.dev.test/androidx.test.runner.AndroidJUnitRunner",
+  "expect": ["OK ("],
+  "seconds": 90,
+  "level": "changed",
+  "paths": ["mobile/android/src/main/kotlin/com/ks/ludo/**"],
+  "from": "LD-005, LD-006, Spec 18"
+}
