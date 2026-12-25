@@ -36,7 +36,8 @@ enum class YardMotif {
 
 /** Token silhouette drawn with light, rim highlight, shadow, and the player's shape mark. */
 enum class TokenStyle {
-    UPRIGHT_PIN, BUTTON, BAUBLE, SEED, PEBBLE, MARBLE, BALLOON, SWEET, SHIP, BOAT, LOTUS_DISC
+    UPRIGHT_PIN, BUTTON, DIYA, BAUBLE, ACORN, CARVED_STONE, WATCHTOWER, SHELL, STAR_PIN, BALLOON,
+    LADDU, ROCKET, INLAID_STONE, MARBLE, FLAG_PIN, BOAT, DHOLAK, LANTERN
 }
 
 /** Resolved background surface and colours used to bake a seamless repeating tile. */
@@ -176,7 +177,7 @@ object BoardThemes {
             nameRes = R.string.board_diwali,
             surface = SurfaceKind.FESTIVE,
             motif = YardMotif.RANGOLI,
-            tokenStyle = TokenStyle.LOTUS_DISC,
+            tokenStyle = TokenStyle.DIYA,
             colors = BoardColors(
                 dyes = boardDyes(0xFFC62E4E, 0xFF1F8758, 0xFFF2AE24, 0xFF3259B8),
                 cell = Color(0xFFFFF7E9), line = Color(0x666E4512), thread = Color(0xFFFFE59A), ink = Color(0xFF2D1239), mark = Color(0xFFB56A10),
@@ -220,7 +221,7 @@ object BoardThemes {
             nameRes = R.string.board_forest,
             surface = SurfaceKind.WOOD,
             motif = YardMotif.LEAF_MOSS,
-            tokenStyle = TokenStyle.SEED,
+            tokenStyle = TokenStyle.ACORN,
             colors = BoardColors(
                 dyes = boardDyes(0xFFBD402C, 0xFF2E7D3B, 0xFFE0B02A, 0xFF2A6C99),
                 cell = Color(0xFFF5F6EC), line = Color(0x5A2E4226), thread = Color(0xFFFAF8E8), ink = Color(0xFF1F2B19), mark = Color(0xFF4C6B39),
@@ -242,7 +243,7 @@ object BoardThemes {
             nameRes = R.string.board_desert_stone,
             surface = SurfaceKind.STONE,
             motif = YardMotif.CARVED_SANDSTONE,
-            tokenStyle = TokenStyle.LOTUS_DISC,
+            tokenStyle = TokenStyle.CARVED_STONE,
             colors = BoardColors(
                 dyes = boardDyes(0xFFB33E24, 0xFF2D7652, 0xFFDEA221, 0xFF1F6396),
                 cell = Color(0xFFFAF0DC), line = Color(0x666E4E28), thread = Color(0xFFFFF5DC), ink = Color(0xFF382411), mark = Color(0xFF8C6231),
@@ -264,7 +265,7 @@ object BoardThemes {
             nameRes = R.string.board_fort,
             surface = SurfaceKind.STONE,
             motif = YardMotif.FORT_ARCH,
-            tokenStyle = TokenStyle.UPRIGHT_PIN,
+            tokenStyle = TokenStyle.WATCHTOWER,
             colors = BoardColors(
                 dyes = boardDyes(0xFFC22F28, 0xFF1E7E49, 0xFFF0B224, 0xFF1F60B5),
                 cell = Color(0xFFFBF3E6), line = Color(0x66463120), thread = Color(0xFFFFF7E6), ink = Color(0xFF26180F), mark = Color(0xFF6B4226),
@@ -286,7 +287,7 @@ object BoardThemes {
             nameRes = R.string.board_sea,
             surface = SurfaceKind.SAND,
             motif = YardMotif.SHELL_RIPPLE,
-            tokenStyle = TokenStyle.PEBBLE,
+            tokenStyle = TokenStyle.SHELL,
             colors = BoardColors(
                 dyes = boardDyes(0xFFD04A38, 0xFF1C8770, 0xFFF0B62B, 0xFF1A5EA8),
                 cell = Color(0xFFF5FCFC), line = Color(0x52124D5E), thread = CrispWhite, ink = Color(0xFF0E2C38), mark = Color(0xFF1E6E82),
@@ -308,7 +309,7 @@ object BoardThemes {
             nameRes = R.string.board_night_stars,
             surface = SurfaceKind.NIGHT,
             motif = YardMotif.CONSTELLATION,
-            tokenStyle = TokenStyle.UPRIGHT_PIN,
+            tokenStyle = TokenStyle.STAR_PIN,
             colors = BoardColors(
                 dyes = boardDyes(0xFFD44354, 0xFF28966C, 0xFFF2BC38, 0xFF3976CE),
                 cell = Color(0xFFECEFFA), line = Color(0x5A1C244A), thread = Color(0xFFFFF8DF), ink = Color(0xFF121633), mark = Color(0xFF3D4B8C),
@@ -352,7 +353,7 @@ object BoardThemes {
             nameRes = R.string.board_mithai,
             surface = SurfaceKind.BRASS,
             motif = YardMotif.MITHAI_SWIRL,
-            tokenStyle = TokenStyle.SWEET,
+            tokenStyle = TokenStyle.LADDU,
             colors = BoardColors(
                 dyes = boardDyes(0xFFC9345F, 0xFF2D8C5A, 0xFFEFA51F, 0xFF355EB0),
                 cell = Color(0xFFFFF6F4), line = Color(0x526E3548), thread = Color(0xFFFFFBF0), ink = Color(0xFF3B1A26), mark = Color(0xFFB55A38),
@@ -374,7 +375,7 @@ object BoardThemes {
             nameRes = R.string.board_space,
             surface = SurfaceKind.NIGHT,
             motif = YardMotif.ORBIT,
-            tokenStyle = TokenStyle.SHIP,
+            tokenStyle = TokenStyle.ROCKET,
             colors = BoardColors(
                 dyes = boardDyes(0xFFE0455A, 0xFF1F9D7E, 0xFFF2BE29, 0xFF3579D9),
                 cell = Color(0xFFEBF2FC), line = Color(0x5A162238), thread = Color(0xFFE8F7FF), ink = Color(0xFF0C1526), mark = Color(0xFF2A5B82),
@@ -396,7 +397,7 @@ object BoardThemes {
             nameRes = R.string.board_marble_garden,
             surface = SurfaceKind.MARBLE,
             motif = YardMotif.POOL_INLAY,
-            tokenStyle = TokenStyle.LOTUS_DISC,
+            tokenStyle = TokenStyle.INLAID_STONE,
             colors = BoardColors(
                 dyes = boardDyes(0xFFB5413B, 0xFF267D63, 0xFFD9A32A, 0xFF24699E),
                 cell = BrightWhite, line = Color(0x4C3D494D), thread = CrispWhite, ink = Color(0xFF222A2D), mark = Color(0xFF4A7370),
@@ -440,7 +441,7 @@ object BoardThemes {
             nameRes = R.string.board_himalaya,
             surface = SurfaceKind.SNOW,
             motif = YardMotif.PRAYER_FLAGS,
-            tokenStyle = TokenStyle.UPRIGHT_PIN,
+            tokenStyle = TokenStyle.FLAG_PIN,
             colors = BoardColors(
                 dyes = boardDyes(0xFFC23A32, 0xFF267E56, 0xFFEAB228, 0xFF2860AD),
                 cell = Color(0xFFF5FAFD), line = Color(0x50263D52), thread = CrispWhite, ink = Color(0xFF172736), mark = Color(0xFF3C5C78),
@@ -484,7 +485,7 @@ object BoardThemes {
             nameRes = R.string.board_sangeet_night,
             surface = SurfaceKind.FESTIVE,
             motif = YardMotif.STRING_LIGHTS,
-            tokenStyle = TokenStyle.MARBLE,
+            tokenStyle = TokenStyle.DHOLAK,
             colors = BoardColors(
                 dyes = boardDyes(0xFFD93664, 0xFF1F9A76, 0xFFF5B824, 0xFF366BD4),
                 cell = Color(0xFFF7F2FA), line = Color(0x522F1C45), thread = Color(0xFFFFF7E3), ink = Color(0xFF1E1030), mark = Color(0xFF5D3487),
@@ -506,7 +507,7 @@ object BoardThemes {
             nameRes = R.string.board_old_haveli,
             surface = SurfaceKind.STONE,
             motif = YardMotif.LANTERN,
-            tokenStyle = TokenStyle.UPRIGHT_PIN,
+            tokenStyle = TokenStyle.LANTERN,
             colors = BoardColors(
                 dyes = boardDyes(0xFFC2442D, 0xFF2A855C, 0xFFECA828, 0xFF3262A8),
                 cell = Color(0xFFF1ECE4), line = Color(0x5A2E2630), thread = Color(0xFFFFF3DC), ink = Color(0xFF1D1721), mark = Color(0xFF57475E),
