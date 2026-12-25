@@ -90,7 +90,10 @@ class KsSelfTestSuite {
         val result = SelfTestResult("ks-ludo", "android", BuildConfig.VERSION_NAME, heartbeat = ::log, stdout = ::log)
         val out = File(app.cacheDir, "selftest/result.txt")
         var current = ""
+        // `-e only u3.sizes` runs one step while something is being repaired; such a run is never a pass, for its steps are missing.
+        val only = InstrumentationRegistry.getArguments().getString("only")
         fun step(id: String, body: () -> Unit) {
+            if (only != null && id != only) return
             current = id
             result.progress(id)
             val from = SystemClock.uptimeMillis()

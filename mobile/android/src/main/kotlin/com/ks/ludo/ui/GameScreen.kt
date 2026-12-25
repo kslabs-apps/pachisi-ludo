@@ -612,13 +612,15 @@ private fun PlayerPad(
                         .then(if (sideDie) Modifier else Modifier.heightIn(min = dieSize).padding(end = room)),
                     verticalArrangement = Arrangement.Center,
                 ) {
+                    val largeText = LocalDensity.current.fontScale >= 1.3f
                     val small = if (dieSize >= 64.dp) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.bodySmall
                     Text(
                         seat,
                         style = small,
                         autoSize = TextAutoSize.StepBased(minFontSize = 7.sp, maxFontSize = small.fontSize, stepSize = 0.5.sp),
-                        maxLines = 1,
-                        softWrap = false,
+                        // Large text may take a second line.
+                        maxLines = if (largeText) 2 else 1,
+                        softWrap = largeText,
                         overflow = TextOverflow.Ellipsis,
                         color = scheme.onSurfaceVariant,
                     )

@@ -10,6 +10,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
+import androidx.core.graphics.withMatrix
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -155,13 +156,12 @@ fun DrawScope.drawLifelikeDie(pips: Int, theme: BoardTheme, ready: Boolean, acce
         diePaint.style = Paint.Style.FILL
 
         dieMatrix.setPolyToPoly(UNIT_SQUARE, 0, dieCorners, 0, 4)
-        val saved = canvas.save()
-        canvas.concat(dieMatrix)
-        diePaint.color = lit(face).toArgb()
-        canvas.drawRoundRect(-1f, -1f, 1f, 1f, 0.34f, 0.34f, diePaint)
-        diePaint.color = ink.toArgb()
-        for (pip in PIPS[index]) canvas.drawCircle(pip.x, pip.y, if (index == 0) 0.25f else 0.19f, diePaint)
-        canvas.restoreToCount(saved)
+        canvas.withMatrix(dieMatrix) {
+            diePaint.color = lit(face).toArgb()
+            drawRoundRect(-1f, -1f, 1f, 1f, 0.34f, 0.34f, diePaint)
+            diePaint.color = ink.toArgb()
+            for (pip in PIPS[index]) drawCircle(pip.x, pip.y, if (index == 0) 0.25f else 0.19f, diePaint)
+        }
     }
 }
 

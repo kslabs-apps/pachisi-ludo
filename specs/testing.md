@@ -42,6 +42,8 @@ On the suite's Mac the emulator is shared, so the build and the run are two sepa
 3. Hold the Mac awake for the whole round (`caffeinate -i -w $$` at the top of the round script). An idle Mac sleeps in the middle of a headless round, the host's timers (`timeout 240`) stand still while it sleeps, and the emulator's clock jumps when it wakes: a one-second test then takes a quarter of an hour of wall time. The suite measures its own time with the uptime clock for that reason.
 4. On a busy computer Android's own "System UI isn't responding" window can cover the app: `adb shell settings put global hide_error_dialogs 1` for the run, and `settings delete global hide_error_dialogs` afterwards.
 
+`-e only u3.sizes` runs one step alone, to look at a repair; the whole run comes after it. The suite plays at 2× speed.
+
 Every `am instrument` is capped at 240 s. The suite keeps to it itself: after 225 s a step that waits fails with its name (`withinTime`), and a watchdog thread writes the stacks of the test process to the log (`HANG in step …`) and interrupts the test, so a hang is a failed step with a cause and never a run that has to be killed. Each step logs its time (`step <id> took … ms`).
 
 `TextCutOffTest` runs in seconds and checks the measure the suite uses for "no text cut off" (`TextCutOff.kt`): it finds a text that is too narrow, too low or ellipsized, and leaves a short text with room to spare alone. `TextLayoutResult.hasVisualOverflow` is not used for this: read through semantics it is true for every text that is narrower than its room.
