@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.3.0 · not released
+## 1.3.0 · 2026-12-26
 
 - **19 boards to choose from:** Cloth, Wood and 17 themes such as Diwali, Forest, Sea, Space and Himalaya, each with its own tokens and die. Change the board at any time, even in the middle of a game. All are free.
 - **A new first page:** your board as the picture, who plays, and Start. The rules wait behind one line.

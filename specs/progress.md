@@ -7,6 +7,7 @@
 - 2026-12-20: pen, touch and the tablet (`LD-003`, `LD-004`, [Screens](screens.md)) together with the updater on the branch `feat/tablet-and-updater`, released in 1.2.0. Looked at on an Android tablet, upright and on its side, in English and Hindi, light and dark, at normal and 1.3 times text. The updater's section and its pop-up there too, with a pen, both ways up, in both languages: a trial build that called itself 1.0.0 found 1.1.0 in the real list; nothing was installed from it.
 - 2026-12-20: 1.2.0 released. The first update from inside the app is the one after it: not proven yet.
 - 2026-12-25: the lifelike board (Spec 18) on the branch `feat/spec18-lifelike-board`: 19 boards, tokens in theme shapes, the rolling die, new sounds, the game speed; meant for 1.3.0. Waits for the round on the real Pixel and the owner's yes.
+- 2026-12-26: 1.3.0 reviewed three times by a second reviewer (last answer: OK) and tested on a phone (Android 17) and a 12.7-inch tablet (Android 16); approved by the owner for Android. Not proven before the release: the update from inside the app, sounds by ear.
 - 2026-12-17: people can use their own names ([Screens](screens.md), "Names"), on the branch `feat/player-names`.
 
 ## What works
