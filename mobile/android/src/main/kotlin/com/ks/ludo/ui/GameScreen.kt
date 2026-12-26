@@ -75,6 +75,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -328,8 +329,10 @@ fun GameScreen(
     val boardFocus = remember { FocusRequester() }
     // Not `isTv`: after a tap or a mouse click a television cannot take the focus either, until the next key.
     val byKeys = inputMode.inputMode == InputMode.Keyboard
-    LaunchedEffect(byKeys, settled, state.turn, state.phase, choices, paused) {
-        if (!byKeys || paused) return@LaunchedEffect
+    // A video or a notification floating over the game takes the focus away; it is asked for again when that has gone (LD-007).
+    val inFront = LocalWindowInfo.current.isWindowFocused
+    LaunchedEffect(byKeys, inFront, settled, state.turn, state.phase, choices, paused) {
+        if (!byKeys || !inFront || paused) return@LaunchedEffect
         withFrameNanos { }
         runCatching {
             when {
@@ -408,7 +411,6 @@ fun GameScreen(
                 val badgeSize = metrics.badgeSizeDp.dp
                 val arrowSize = metrics.arrowSizeDp.dp
                 val padPadding = metrics.padPaddingDp.dp
-                val rotateTop = LifelikeMotion.shouldRotateTopNames(state.rules.mode, humanCount, metrics.isWide, isTv)
 
                 val boardView = @Composable { modifier: Modifier ->
                     BoardView(
@@ -462,7 +464,7 @@ fun GameScreen(
                             arrowSize = arrowSize,
                             padPadding = padPadding,
                             arrowPointsRight = isLeftSide,
-                            rotateName180 = rotateTop && isTopSeat,
+                            turned = isTopSeat && LifelikeMotion.shouldTurnTopCard(state.rules.mode, state.player(color).kind, humanCount, metrics.isWide, isTv),
                             scrolls = scrolls,
                             sideDie = metrics.sideDie,
                             modifier = modifier.then(if (human && state.phase == Phase.ROLL && color == state.turn) Modifier.focusRequester(dieFocus) else Modifier),
@@ -542,7 +544,7 @@ private fun PlayerPad(
     arrowSize: Dp,
     padPadding: Dp,
     arrowPointsRight: Boolean,
-    rotateName180: Boolean,
+    turned: Boolean,
     scrolls: Boolean,
     sideDie: Boolean,
     modifier: Modifier = Modifier,
@@ -586,59 +588,69 @@ private fun PlayerPad(
             Column(
                 Modifier.fillMaxWidth()
                     .then(if (sideDie) Modifier.heightIn(min = dieSize).padding(end = room) else Modifier)
-                    .semantics(mergeDescendants = true) { contentDescription = description },
+                    .semantics(mergeDescendants = true) { contentDescription = description }
+                    .then(if (turned) Modifier.testTag("turned-${color.name}") else Modifier),
                 verticalArrangement = Arrangement.Center,
             ) {
                 val style = if (dieSize >= 64.dp) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleSmall
                 val line = with(LocalDensity.current) { style.lineHeight.toDp() }
-                Row(
-                    Modifier
-                        .heightIn(min = line)
-                        .then(if (rotateName180) Modifier.rotate(180f) else Modifier),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    TokenBadge(color, Modifier.size(badgeSize))
-                    Text(
-                        name,
-                        style = style,
-                        autoSize = TextAutoSize.StepBased(minFontSize = 6.sp, maxFontSize = style.fontSize, stepSize = 0.5.sp),
-                        maxLines = 1,
-                        softWrap = false,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                // Someone who sits opposite reads the whole card, so all of it turns: each part, and the order of the two.
+                val turn = if (turned) Modifier.fillMaxWidth().rotate(180f) else Modifier
+                val nameLine = @Composable {
+                    Row(
+                        Modifier
+                            .heightIn(min = line)
+                            .then(turn),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        TokenBadge(color, Modifier.size(badgeSize))
+                        Text(
+                            name,
+                            style = style,
+                            autoSize = TextAutoSize.StepBased(minFontSize = 6.sp, maxFontSize = style.fontSize, stepSize = 0.5.sp),
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
-                Column(
-                    Modifier
-                        .then(if (sideDie) Modifier else Modifier.heightIn(min = dieSize).padding(end = room)),
-                    verticalArrangement = Arrangement.Center,
-                ) {
-                    val largeText = LocalDensity.current.fontScale >= 1.3f
-                    val small = if (dieSize >= 64.dp) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.bodySmall
-                    Text(
-                        seat,
-                        style = small,
-                        autoSize = TextAutoSize.StepBased(minFontSize = 7.sp, maxFontSize = small.fontSize, stepSize = 0.5.sp),
-                        // Large text may take a second line.
-                        maxLines = if (largeText) 2 else 1,
-                        softWrap = largeText,
-                        overflow = TextOverflow.Ellipsis,
-                        color = scheme.onSurfaceVariant,
-                    )
-                    Canvas(Modifier.padding(top = 4.dp).size(width = 52.dp, height = 8.dp)) {
-                        for (i in 0 until Board.TOKENS) {
-                            val at = Offset(size.height / 2 + i * 14.dp.toPx(), size.height / 2)
-                            drawDiamond(at, size.height / 2, if (i < player.homeCount) scheme.onSurface else scheme.outline)
-                            if (i >= player.homeCount) drawDiamond(at, size.height / 2 - 1.5.dp.toPx(), scheme.surface)
+                val seatAndHome = @Composable {
+                    Column(
+                        Modifier
+                            .then(if (sideDie) Modifier else Modifier.heightIn(min = dieSize).padding(end = room))
+                            .then(turn),
+                        verticalArrangement = Arrangement.Center,
+                    ) {
+                        val largeText = LocalDensity.current.fontScale >= 1.3f
+                        val small = if (dieSize >= 64.dp) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.bodySmall
+                        Text(
+                            seat,
+                            style = small,
+                            autoSize = TextAutoSize.StepBased(minFontSize = 7.sp, maxFontSize = small.fontSize, stepSize = 0.5.sp),
+                            // Large text may take a second line.
+                            maxLines = if (largeText) 2 else 1,
+                            softWrap = largeText,
+                            overflow = TextOverflow.Ellipsis,
+                            color = scheme.onSurfaceVariant,
+                        )
+                        Canvas(Modifier.padding(top = 4.dp).size(width = 52.dp, height = 8.dp)) {
+                            for (i in 0 until Board.TOKENS) {
+                                val at = Offset(size.height / 2 + i * 14.dp.toPx(), size.height / 2)
+                                drawDiamond(at, size.height / 2, if (i < player.homeCount) scheme.onSurface else scheme.outline)
+                                if (i >= player.homeCount) drawDiamond(at, size.height / 2 - 1.5.dp.toPx(), scheme.surface)
+                            }
                         }
                     }
                 }
+                if (turned) seatAndHome() else nameLine()
+                if (turned) nameLine() else seatAndHome()
             }
 
             if (active) {
                 val ready = onRoll != null
                 Row(
-                    Modifier.align(Alignment.BottomEnd),
+                    Modifier.align(if (turned && !sideDie) Alignment.TopEnd else Alignment.BottomEnd),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(2.dp),
                 ) {

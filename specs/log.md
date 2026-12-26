@@ -1,3 +1,7 @@
+# 2026-12-26
+
+* **Review of 1.3.0**: the pad of a person opposite turns as a whole, the computer's never; all boards in sight in the chooser; the board stays on the first screen; the focus comes back after a floating window; `LD-007`, `LD-008` ([Screens](screens.md)).
+
 # 2026-12-25
 
 * **Team rule (owner)**: two tokens of one team on a square are captured only by the second token of the other team; a token home still always gives another roll ([Rules](rules.md)); `LudoTest`, `WholeGamesTest`.

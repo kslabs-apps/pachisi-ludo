@@ -3,6 +3,7 @@ package com.ks.ludo.ui
 import com.ks.ludo.engine.Captured
 import com.ks.ludo.engine.LudoColor
 import com.ks.ludo.engine.Mode
+import com.ks.ludo.engine.PlayerKind
 import com.ks.ludo.engine.Position
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -113,10 +114,11 @@ class LifelikeMotionTest {
     }
 
     @Test fun `top names rotate only for multi-human portrait touch play`() {
-        assertTrue(LifelikeMotion.shouldRotateTopNames(Mode.FOUR, humanCount = 2, isWide = false, isTv = false))
-        assertFalse(LifelikeMotion.shouldRotateTopNames(Mode.FOUR, humanCount = 1, isWide = false, isTv = false))
-        assertFalse(LifelikeMotion.shouldRotateTopNames(Mode.FOUR, humanCount = 4, isWide = true, isTv = false))
-        assertFalse(LifelikeMotion.shouldRotateTopNames(Mode.FOUR, humanCount = 4, isWide = false, isTv = true))
-        assertFalse(LifelikeMotion.shouldRotateTopNames(Mode.TWO, humanCount = 2, isWide = false, isTv = false))
+        assertTrue(LifelikeMotion.shouldTurnTopCard(Mode.FOUR, PlayerKind.HUMAN, humanCount = 2, isWide = false, isTv = false))
+        assertFalse(LifelikeMotion.shouldTurnTopCard(Mode.FOUR, PlayerKind.HUMAN, humanCount = 1, isWide = false, isTv = false))
+        assertFalse(LifelikeMotion.shouldTurnTopCard(Mode.FOUR, PlayerKind.HUMAN, humanCount = 4, isWide = true, isTv = false))
+        assertFalse(LifelikeMotion.shouldTurnTopCard(Mode.FOUR, PlayerKind.HUMAN, humanCount = 4, isWide = false, isTv = true))
+        assertFalse(LifelikeMotion.shouldTurnTopCard(Mode.FOUR, PlayerKind.COMPUTER, humanCount = 3, isWide = false, isTv = false))
+        assertFalse(LifelikeMotion.shouldTurnTopCard(Mode.TWO, PlayerKind.HUMAN, humanCount = 2, isWide = false, isTv = false))
     }
 }

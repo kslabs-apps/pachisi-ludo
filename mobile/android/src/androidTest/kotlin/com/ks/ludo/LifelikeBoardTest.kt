@@ -1,11 +1,13 @@
 package com.ks.ludo
 
+import android.app.Dialog
 import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.os.SystemClock
 import android.util.Log
 import android.view.KeyEvent
+import android.widget.Button
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -228,6 +230,7 @@ class LifelikeBoardTest {
         compose.onNodeWithTag("open-themes").performClick()
         waitFor("the chooser") { shown("theme-chooser") }
         picture("$look-2-chooser")
+        assertBoardsInSight()
         scenario?.close()
         open(state(listOf(56, 57, 57, 57), listOf(0, 10, -1, -1)), 1)
         click("roll")
@@ -238,10 +241,91 @@ class LifelikeBoardTest {
         scenario = ActivityScenario.launch(MainActivity::class.java)
         waitFor("the first screen") { shown("start") }
         picture("$look-4-setup")
+        // Names and rules open together: the board is still there (LD-008). Large text may take its room.
+        if (app.resources.configuration.fontScale < 1.3f) {
+            for (tag in listOf("names", "rules")) {
+                runCatching { compose.onNodeWithTag(tag).performScrollTo() }
+                compose.onNodeWithTag(tag).performClick()
+            }
+            picture("$look-6-setup-open")
+            assertTrue("the board left the first screen", shown("setup-board"))
+            assertTrue("the start button left the first screen", wholeInSight("start"))
+        }
         compose.onNodeWithTag("settings").performClick()
         waitFor("the settings") { shown("speed") }
         picture("$look-5-settings")
         assertEquals("cut off or out of sight", emptyList<String>(), hidden)
+    }
+
+    /** Every small board is in sight, or all stand in one row that goes on to the side; none is cut off at the bottom. */
+    // issue: LD-008
+    private fun assertBoardsInSight() {
+        fun top(tag: String) = compose.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode().positionInWindow.y
+        val all = BoardThemes.all.map { "theme-swatch-${it.id}" }
+        val oneRow = top(all.first()) == top(all.last())
+        val cut = (if (oneRow) all.take(3) else all).filterNot(::wholeInSight)
+        if (app.resources.configuration.fontScale < 1.3f) assertEquals("small boards cut off in the chooser", emptyList<String>(), cut)
+    }
+
+    private fun wholeInSight(tag: String): Boolean {
+        val node = compose.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode()
+        return node.boundsInWindow.width >= node.size.width - 1 && node.boundsInWindow.height >= node.size.height - 1
+    }
+
+    /** Another window comes over the game and goes: the remote still stands on the next thing to press. */
+    // issue: LD-007
+    @Test
+    fun theFocusComesBackAfterAWindow() {
+        open(state(listOf(3, 20, -1, -1), listOf(0, 10, -1, -1)), 4, 3)
+        instrumentation.setInTouchMode(false)
+        try {
+            waitFor("the die") { settled() && shown("roll") }
+            repeat(3) {
+                var over: Dialog? = null
+                scenario?.onActivity { activity -> over = Dialog(activity).apply { setContentView(Button(activity)); show() } }
+                waitFor("the window over the game") { over?.window?.decorView?.hasWindowFocus() == true }
+                instrumentation.runOnMainSync { over?.dismiss() }
+                Thread.sleep(400)
+                compose.waitForIdle()
+            }
+            val before = app.game.game
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
+            waitFor("one press to roll") { app.game.game != before }
+        } finally {
+            instrumentation.setInTouchMode(true)
+        }
+    }
+
+    /** A roll is on the disk long before the 100 ms that `apply` waits: an app closed by force does not give it again. */
+    // issue: LD-009
+    @Test
+    fun aRollIsOnTheDiskAtOnce() {
+        val file = File(app.dataDir, "shared_prefs/${GameController.PREFERENCES}.xml")
+        val times = List(8) {
+            val game = GameController(prefs) { 6 }
+            game.start(Setup(Rules(Mode.TWO), emptySet()))
+            Thread.sleep(250)
+            val before = file.readText()
+            val from = SystemClock.uptimeMillis()
+            game.roll()
+            while (runCatching { file.readText() }.getOrDefault(before).let { it == before || !it.endsWith("</map>\n") }) {
+                check(SystemClock.uptimeMillis() - from < WAIT_MILLIS) { "never written" }
+                Thread.sleep(1)
+            }
+            SystemClock.uptimeMillis() - from
+        }
+        Log.i("KsLudoTimes", "a roll on the disk after ms: $times")
+        assertTrue("written after $times ms", times.min() < 80)
+    }
+
+    /** With three people the pad of the person opposite turns, the computer's never. */
+    @Test
+    fun thePadOfThePersonOppositeTurns() {
+        open(Ludo.newGame(Rules(Mode.FOUR), setOf(LudoColor.GREEN)))
+        waitFor("the die") { shown("roll") }
+        val upright = app.resources.configuration.let { it.screenWidthDp <= it.screenHeightDp }
+        assertEquals("Red sits opposite", upright, shown("turned-RED"))
+        for (color in listOf(LudoColor.GREEN, LudoColor.BLUE, LudoColor.YELLOW)) assertTrue("$color stays upright", !shown("turned-$color"))
     }
 
     private fun press(key: Int) {

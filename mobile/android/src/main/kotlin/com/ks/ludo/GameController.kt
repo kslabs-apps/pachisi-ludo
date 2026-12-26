@@ -15,6 +15,7 @@ import com.ks.ludo.engine.PlayerKind
 import com.ks.ludo.engine.Rules
 import com.ks.ludo.engine.SavedGame
 import com.ks.ludo.engine.Step
+import java.util.concurrent.Executors
 
 /** What was agreed for a game; the setup screen starts from the last one used. */
 data class Setup(
@@ -44,6 +45,8 @@ class GameController(private val prefs: SharedPreferences, private val dice: Dic
 
     private var lastId = 0
 
+    private val disk = Executors.newSingleThreadExecutor { Thread(it, "game-save").apply { isDaemon = true } }
+
     /** A game that can be continued. */
     val inProgress: GameState? get() = game?.takeIf { it.phase != Phase.OVER }
 
@@ -71,6 +74,7 @@ class GameController(private val prefs: SharedPreferences, private val dice: Dic
             putStringSet(KEY_NAMES, setup.names.map { (color, name) -> "${color.name}=$name" }.toSet())
             putString(KEY_GAME, SavedGame.write(state))
         }
+        toDisk()
     }
 
     /** The same seats, names and rules again. */
@@ -101,9 +105,16 @@ class GameController(private val prefs: SharedPreferences, private val dice: Dic
         prefs.edit {
             if (step.outcome == Outcome.OVER) remove(KEY_GAME) else putString(KEY_GAME, SavedGame.write(step.state))
         }
+        toDisk()
         shown = Shown(++lastId, before, step)
         game = step.state
     }
+
+    /**
+     * `apply` waits 100 ms before it writes; an app closed by force in that time would give the roll again. An empty
+     * `commit` on a thread of its own writes what is waiting at once, and the game never stands still for the disk.
+     */
+    private fun toDisk() = disk.execute { prefs.edit(commit = true) { } }
 
     private fun readSetup(): Setup {
         val default = Setup()

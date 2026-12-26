@@ -290,13 +290,14 @@ fun SetupScreen(
                 }
             } else {
                 val room = maxHeight
+                val share = if ((editNames || showRules) && !largeText) OPEN_SHEET_SHARE else SHEET_SHARE
                 Column(Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)).fillMaxSize()) {
                     header()
                     // The board takes what the choices leave; the choices never take all of it, except from someone who types.
                     if (typing) Spacer(Modifier.height(8.dp))
                     else BoardPlace(boardTheme.current, onTable, onOpenBoardChooser, Modifier.weight(1f).heightIn(min = 0.dp).fillMaxWidth())
                     Surface(
-                        Modifier.fillMaxWidth().heightIn(max = if (typing) room else room * SHEET_SHARE),
+                        Modifier.fillMaxWidth().heightIn(max = if (typing) room else room * share),
                         shape = MaterialTheme.shapes.extraLarge.copy(bottomStart = CornerSize(0.dp), bottomEnd = CornerSize(0.dp)),
                         color = MaterialTheme.colorScheme.surface,
                         shadowElevation = 6.dp,
@@ -322,6 +323,9 @@ fun SetupScreen(
 
 /** How much of the window the choices take at most when they stand under the board. */
 private const val SHEET_SHARE = 0.72f
+
+/** With the names or the rules open the choices scroll anyway, and the board keeps enough room for its picture. */
+private const val OPEN_SHEET_SHARE = 0.62f
 
 /** Writing on a light table. */
 private val TABLE_INK = Color(0xFF1F1B16)

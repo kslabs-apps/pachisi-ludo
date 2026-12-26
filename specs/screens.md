@@ -13,7 +13,7 @@ The suite's design rules (`DESIGN.md` in KS-Suite) give the colours, spacing and
 
 One picture, one card, one button (owner, 2026-12-25: the page before it was cluttered). The table is the background of the chosen board, with the app's name and the settings button on it.
 
-- **The picture:** the chosen board with a few tokens, as large as the room allows, and its name under it; a tap on either opens the board chooser.
+- **The picture:** the chosen board with a few tokens, as large as the room allows, and its name under it; a tap on either opens the board chooser. It stays in sight when the names or the rules are open (`LD-008`).
 - **The card:** *Players* as 2, 3, 4 or 2 v 2 on one line (a screen reader hears "2 players"), then the seats. A tap switches a seat between a person and the computer; a person's seat wears its colour, a computer's is plain. The seats of four players lie as the yards on the board: Red and Green above, Blue and Yellow below. *Edit names* stands beside the title. *House rules* is one line that says how many tokens start outside; it opens to the starting tokens, the house rules and a short note of the rules that always hold.
 - **The button:** **Start game**, always in sight. With a game in progress **Continue game** is the main one, with a line above it that says what is played and whose turn it is; **New game** beside it is quieter and asks first, because it replaces the saved one. With large text the two stand one above the other.
 - **Upright** the board stands above the card, which takes at most 72 % of the height; what does not fit scrolls inside the card. **On its side** (from 560 dp wide) the board fills the left and the card floats on the right. While someone types, the keyboard gets the room of the picture and the button.
@@ -28,7 +28,7 @@ One picture, one card, one button (owner, 2026-12-25: the page before it was clu
 
 ## Game
 
-- The board is as large as the window allows. Each colour has a pad next to its yard, so people around the table find their own: name, seat, tokens home, and on its turn the die. The whole pad rolls. With a board of 560 dp or more the pads and the die (72 dp) are larger.
+- The board is as large as the window allows. Each colour has a pad next to its yard, so people around the table find their own: name, seat, tokens home, and on its turn the die. The whole pad rolls. On an upright phone or tablet that two or more people share, the pad of a person in a top seat turns to face them, all its text together; the computer's pads stay upright. With a board of 560 dp or more the pads and the die (72 dp) are larger.
 - Under the board: what just happened, and who has to do what.
 - In a window wider than high the pads stand left and right of the board, each level with its own yard.
 - **Touch** (`ui/QuickTap.kt`): a pen counts the moment it touches, on the die and on a token. A finger counts at once on the die; on a token it counts when it lifts, may slide 24 dp, and means the place it came down on, so a palm or a swipe the system takes back plays nothing. Each finger is followed on its own, so a hand resting on the board blocks nobody. Where the screen has to scroll (large text on a small phone) taps are ordinary ones.
@@ -37,7 +37,7 @@ One picture, one card, one button (owner, 2026-12-25: the page before it was clu
 - The computer plays only while the app is in front. Back returns to setup; the game is saved.
 - **Sound and effects** (`sound/`, `ui/Celebration.kt`): wood and marimba, made by arithmetic in `sound/Synth.kt`: four different die throws, a tap on each square that rises along a move, two notes when a token comes out, a chime on a star; a knock and quick steps home when a token is cut; a chord and a short burst of sparks on the home triangle when a token reaches home. The speaker button in the top bar turns sound on and off, the same setting as in Settings. Sound plays as game sound: the media volume sets it, and the phone on silent or vibrate plays none. The events come from the step the rules made (`GameEvents` in `:shared`), so the rules are untouched; the effects run beside the game and never delay a turn.
 
-- **Board and theme:** the button in the top bar (also on the first screen and in Settings) opens the chooser with a live preview; it can be changed in the middle of a game. With a TV remote or keyboard, left and right change the board while its row has the focus; up and down go on to the background and the small pictures (`LD-006`).
+- **Board and theme:** the button in the top bar (also on the first screen and in Settings) opens the chooser with a live preview; it can be changed in the middle of a game. With a TV remote or keyboard, left and right change the board while its row has the focus; up and down go on to the background and the small pictures (`LD-006`). Upright all small pictures are in sight at once; where there is no room they stand in one row that goes on to the side (`LD-008`).
 - **Whose turn:** the home of the player whose turn it is glows softly for 6 seconds and then stays lit without moving; the die lies on that player's pad with an arrow.
 
 ## Result

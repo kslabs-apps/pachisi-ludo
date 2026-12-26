@@ -22,6 +22,21 @@ Run every Gradle command through the suite's build lock (`../scripts/quiet-build
 | Device self-test | build both APKs, then run `am instrument` on the emulator (below) |
 | Suite rules | `node ks-utility/typescript/tools/suite-check.mjs .` |
 
+## What a review finds becomes a check
+
+A review finding is closed only when a check fails without the repair and passes with it (tried on the old build, 2026-12-26, for the pads, the small boards and the save), or when it is written here why not. The next review looks at the repairs and at what no machine can judge; it does not look for the same kind of fault again.
+
+| Found in the review of 1.3.0 (2026-12-26) | Why no test saw it | The check now |
+|---|---|---|
+| Only the name of a top pad turned, also the computer's | The test held the rule as it was built and never asked who sits there; the pictures had one person at the top and nobody looked from the other side | `thePadOfThePersonOppositeTurns`, `LifelikeMotionTest` |
+| Small boards cut off in the chooser | The test took a picture of the chooser and asserted nothing about it | `assertBoardsInSight` in `everyScreenAtThisSize`, at every screen shape |
+| No focus after a floating window (seen in the code only) | The remote test failed once on a phone while a video floated over the game, and passed on the next runs; it was noted, not explained | `theFocusComesBackAfterAWindow`; it passes without the repair too, so the fault itself was never reproduced and the repair is a precaution |
+| A forced stop within 100 ms could give a roll again | Written down as not proven, not tried | `aRollIsOnTheDiskAtOnce` |
+| No board on the first screen with names and rules open | Each was opened alone, never both | `everyScreenAtThisSize` opens both |
+| Another spelling of "version" in Hindi | The language check knows words to avoid, not other spellings of the right one | All texts compared with `hindi-terms.json` by hand; the check itself belongs in ks-utility |
+
+Three rules follow from it: a picture in a test always comes with an assertion; a test that failed once is explained before the version is called ready; what the hand-over lists as "not proven" is tried before the review, not left to it.
+
 ## Device self-test
 
 The self-test runs on real devices (or the headless emulator) before a tag, never on GitHub: `release.yml` builds and signs only (owner, 2026-12-17).

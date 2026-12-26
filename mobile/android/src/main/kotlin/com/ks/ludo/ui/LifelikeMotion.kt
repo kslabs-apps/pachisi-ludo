@@ -2,6 +2,7 @@ package com.ks.ludo.ui
 
 import com.ks.ludo.engine.Captured
 import com.ks.ludo.engine.Mode
+import com.ks.ludo.engine.PlayerKind
 import com.ks.ludo.engine.Position
 import kotlin.math.PI
 import kotlin.math.min
@@ -90,11 +91,11 @@ object LifelikeMotion {
     fun hopPlaybackRate(hopIndex: Int): Float = (0.98f + hopIndex.coerceIn(0, 6) * 0.045f).coerceAtMost(1.26f)
 
     /**
-     * Table-top orientation: top player names rotate 180° to face opposite seats only when
-     * 2+ humans share a portrait touch device (never on TV or solo against computers).
+     * Table-top orientation: the card of a person in a top seat turns 180° to face them, when
+     * 2+ people share a portrait touch device (never on TV, solo, or for the computer).
      */
-    fun shouldRotateTopNames(mode: Mode, humanCount: Int, isWide: Boolean, isTv: Boolean): Boolean =
-        !isTv && !isWide && humanCount >= 2 && mode.colors.size >= 3
+    fun shouldTurnTopCard(mode: Mode, seat: PlayerKind, humanCount: Int, isWide: Boolean, isTv: Boolean): Boolean =
+        !isTv && !isWide && seat == PlayerKind.HUMAN && humanCount >= 2 && mode.colors.size >= 3
 }
 
 /** Smoothly scaled board and chrome sizes computed from the available viewport in dp. */

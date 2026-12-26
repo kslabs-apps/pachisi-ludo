@@ -5,6 +5,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -50,6 +51,7 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -98,6 +100,15 @@ fun ThemeChooserDialog(
             contentAlignment = Alignment.Center,
         ) {
             val wide = maxWidth > 720.dp && maxWidth > maxHeight
+            // Upright, all the small boards are in sight at once: the preview gives way, and where even that is
+            // not enough they stand in one row that goes on to the side.
+            val inner = minOf(maxWidth, 560.dp) - 32.dp
+            val perRow = ((inner + SWATCH_GAP) / (SWATCH + SWATCH_GAP)).toInt().coerceAtLeast(1)
+            val rows = (BoardThemes.all.size + perRow - 1) / perRow
+            val room = maxHeight - 238.dp - 110.dp * LocalDensity.current.fontScale
+            val underGrid = room - (SWATCH + SWATCH_GAP) * rows
+            val oneRow = !wide && underGrid < SMALLEST_PREVIEW
+            val preview = minOf(inner * 0.86f, 340.dp, maxOf(if (oneRow) room - SWATCH else underGrid, 120.dp))
             Surface(
                 modifier = Modifier
                     .widthIn(min = 280.dp, max = if (wide) 980.dp else 560.dp)
@@ -144,9 +155,9 @@ fun ThemeChooserDialog(
                             BoardThemePreview(
                                 theme = selectedBoard,
                                 bg = resolvedBg,
-                                modifier = Modifier.fillMaxWidth(0.86f).widthIn(max = 340.dp).aspectRatio(1f),
+                                modifier = Modifier.size(preview),
                             )
-                            ChooserControls(selectedBoard, index, bgMode, preference, showTitle = false)
+                            ChooserControls(selectedBoard, index, bgMode, preference, showTitle = false, oneRow = oneRow)
                         }
                         // Always in sight; the pictures scroll above it.
                         HorizontalDivider()
@@ -165,6 +176,7 @@ private fun ChooserControls(
     bgMode: BoardBgMode,
     preference: BoardThemePreference,
     showTitle: Boolean = true,
+    oneRow: Boolean = false,
 ) {
     val scheme = MaterialTheme.colorScheme
     if (showTitle) {
@@ -247,18 +259,14 @@ private fun ChooserControls(
     }
 
     // Quick swatch jump strip across all 19 boards & themes.
-    FlowRow(
-        Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
+    val swatches = @Composable {
         for (entry in BoardThemes.all) {
             val isChosen = entry.id == selectedBoard.id
             val entryName = stringResource(entry.nameRes)
             var focused by remember { mutableStateOf(false) }
             Surface(
                 modifier = Modifier
-                    .size(48.dp)
+                    .size(SWATCH)
                     .clip(RoundedCornerShape(10.dp))
                     .onFocusChanged { focused = it.isFocused }
                     .clickable(role = Role.Button) { preference.setBoard(entry) }
@@ -287,7 +295,25 @@ private fun ChooserControls(
             }
         }
     }
+    val gap = Arrangement.spacedBy(SWATCH_GAP)
+    if (oneRow) {
+        val along = rememberScrollState()
+        val step = with(LocalDensity.current) { (SWATCH + SWATCH_GAP).toPx() }
+        // The chosen board stays in sight, with a neighbour on each side.
+        LaunchedEffect(index, along.maxValue) {
+            if (along.maxValue != Int.MAX_VALUE) along.animateScrollTo(((index - 1.5f) * step).toInt().coerceIn(0, along.maxValue))
+        }
+        Row(Modifier.fillMaxWidth().horizontalScroll(along), horizontalArrangement = gap) { swatches() }
+    } else {
+        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = gap, verticalArrangement = gap) { swatches() }
+    }
 }
+
+private val SWATCH = 48.dp
+private val SWATCH_GAP = 8.dp
+
+/** A preview smaller than this says too little about a board. */
+private val SMALLEST_PREVIEW = 180.dp
 
 @Composable
 private fun Done(modifier: Modifier, onDismiss: () -> Unit) {
