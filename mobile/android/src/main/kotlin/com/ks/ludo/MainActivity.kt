@@ -6,12 +6,14 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import com.ks.ludo.ui.GameScreen
+import com.ks.ludo.ui.LocalCovered
 import com.ks.ludo.ui.LudoTheme
 import com.ks.ludo.ui.SettingsScreen
 import com.ks.ludo.ui.SetupScreen
@@ -39,34 +41,36 @@ class MainActivity : AppCompatActivity() {
                 BackHandler(enabled = screen != Screen.SETUP, onBack = toSetup)
                 val game = app.game.game
                 SideEffect { app.playing = screen == Screen.GAME }
-                when {
-                    screen == Screen.SETTINGS -> SettingsScreen(
-                        theme = app.theme,
-                        boardTheme = app.boardTheme,
-                        speed = app.speed,
-                        sound = app.sound,
-                        onOpenBoardChooser = { showBoardChooser = true },
-                        onBack = toSetup,
-                        updates = { app.updater.Section() },
-                        onDemo = if (BuildConfig.DEV) { demo -> app.game.start(demo.setup, demo.state()); screen = Screen.GAME } else null,
-                    )
-                    screen == Screen.GAME && game != null -> GameScreen(
-                        controller = app.game,
-                        state = game,
-                        sound = app.sound,
-                        boardTheme = app.boardTheme,
-                        speed = app.speed,
-                        onOpenBoardChooser = { showBoardChooser = true },
-                        onBack = toSetup,
-                        paused = showBoardChooser,
-                    )
-                    else -> SetupScreen(
-                        game = app.game,
-                        boardTheme = app.boardTheme,
-                        onOpenBoardChooser = { showBoardChooser = true },
-                        onPlay = { screen = Screen.GAME },
-                        onSettings = { screen = Screen.SETTINGS },
-                    )
+                CompositionLocalProvider(LocalCovered provides showBoardChooser) {
+                    when {
+                        screen == Screen.SETTINGS -> SettingsScreen(
+                            theme = app.theme,
+                            boardTheme = app.boardTheme,
+                            speed = app.speed,
+                            sound = app.sound,
+                            onOpenBoardChooser = { showBoardChooser = true },
+                            onBack = toSetup,
+                            updates = { app.updater.Section() },
+                            onDemo = if (BuildConfig.DEV) { demo -> app.game.start(demo.setup, demo.state()); screen = Screen.GAME } else null,
+                        )
+                        screen == Screen.GAME && game != null -> GameScreen(
+                            controller = app.game,
+                            state = game,
+                            sound = app.sound,
+                            boardTheme = app.boardTheme,
+                            speed = app.speed,
+                            onOpenBoardChooser = { showBoardChooser = true },
+                            onBack = toSetup,
+                            paused = showBoardChooser,
+                        )
+                        else -> SetupScreen(
+                            game = app.game,
+                            boardTheme = app.boardTheme,
+                            onOpenBoardChooser = { showBoardChooser = true },
+                            onPlay = { screen = Screen.GAME },
+                            onSettings = { screen = Screen.SETTINGS },
+                        )
+                    }
                 }
                 if (showBoardChooser) {
                     ThemeChooserDialog(preference = app.boardTheme, onDismiss = { showBoardChooser = false })

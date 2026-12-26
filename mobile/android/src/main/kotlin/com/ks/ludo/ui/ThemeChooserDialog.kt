@@ -32,6 +32,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -351,10 +352,14 @@ fun BoardThemePreview(theme: BoardTheme, bg: ResolvedBackground, modifier: Modif
 fun BoardPicture(theme: BoardTheme, modifier: Modifier = Modifier, bakePx: Int = 512) {
     var boardBitmap by remember { mutableStateOf<ImageBitmap?>(null) }
     var drawn by remember { mutableStateOf(theme) }
-    LaunchedEffect(theme.id, bakePx) {
+    var drawnPx by remember { mutableIntStateOf(0) }
+    val covered = LocalCovered.current
+    LaunchedEffect(theme.id, bakePx, covered) {
+        if (boardBitmap != null && (covered || (drawn.id == theme.id && drawnPx == bakePx))) return@LaunchedEffect
         if (boardBitmap != null) delay(BAKE_WAIT_MILLIS)
         boardBitmap = withContext(Dispatchers.Default) { bakeBoardBitmap(theme, bakePx).asImageBitmap() }
         drawn = theme
+        drawnPx = bakePx
     }
     Box(modifier, contentAlignment = Alignment.Center) {
         val image = boardBitmap ?: return@Box

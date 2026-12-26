@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -194,15 +195,20 @@ fun BoardView(
 
     var boardPx by remember { mutableIntStateOf(0) }
     var boardBitmap by remember { mutableStateOf<ImageBitmap?>(null) }
-    // Bake strictly one bitmap for the active theme at the size currently needed on screen.
-    LaunchedEffect(chosen.id, boardPx) {
-        if (boardPx >= 120) {
-            // Someone who goes quickly through the boards, or a window being resized, bakes only the last one.
-            if (boardBitmap != null) delay(BAKE_WAIT_MILLIS)
+    var bakedPx by remember { mutableIntStateOf(0) }
+    val covered = LocalCovered.current
+    // Bake strictly one bitmap for the active theme at the size currently needed on screen, and none while the
+    // chooser lies over it: 19 boards of this size are more memory than a small phone has to spare (LD-010).
+    LaunchedEffect(chosen.id, boardPx, covered) {
+        val same = bakedPx == boardPx && theme.id == chosen.id
+        if (boardPx >= 120 && !same && !(covered && boardBitmap != null)) {
+            // A window being resized bakes only the last size.
+            if (boardBitmap != null && theme.id == chosen.id) delay(BAKE_WAIT_MILLIS)
             boardBitmap = withContext(Dispatchers.Default) {
                 bakeBoardBitmap(chosen, boardPx).asImageBitmap()
             }
             theme = chosen
+            bakedPx = boardPx
         }
     }
 
@@ -406,6 +412,9 @@ internal fun tapped(at: Offset, mover: LudoColor, tokens: List<Int>, choices: Li
 
 /** Before another board is baked. */
 internal const val BAKE_WAIT_MILLIS = 120L
+
+/** The board chooser lies over this screen: what is behind it draws no new pictures until it is gone. */
+val LocalCovered = compositionLocalOf { false }
 
 /** How far from a token a tap still counts, in cells. */
 private const val TAP_REACH = 1.6f

@@ -4,6 +4,7 @@ import android.app.Dialog
 import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Bitmap
+import android.os.Debug
 import android.os.SystemClock
 import android.util.Log
 import android.view.KeyEvent
@@ -318,6 +319,46 @@ class LifelikeBoardTest {
         assertTrue("written after $times ms", times.min() < 80)
     }
 
+    /** Going through all 19 boards in the middle of a game draws only the small preview, not the board behind it. */
+    // issue: LD-010
+    @Test
+    fun allBoardsInAGameStaySmall() {
+        fun megabytes() = Debug.MemoryInfo().also(Debug::getMemoryInfo).totalPss / 1024
+        open(state(listOf(3, 20, -1, -1), listOf(0, 10, -1, -1)))
+        waitFor("the die") { shown("roll") }
+        Thread.sleep(800)
+        /** Colours on the screen in a net over the board. */
+        fun boardColours(): List<Int> {
+            val place = compose.onNodeWithTag("board").fetchSemanticsNode().boundsInWindow
+            val screen = instrumentation.uiAutomation.takeScreenshot().copy(Bitmap.Config.ARGB_8888, false)
+            return (1..29).flatMap { x -> (1..29).map { y -> screen.getPixel((place.left + place.width * x / 30).toInt(), (place.top + place.height * y / 30).toInt()) } }
+        }
+        val old = boardColours()
+        compose.onNodeWithTag("open-themes").performClick()
+        waitFor("the chooser") { shown("theme-chooser") }
+        Thread.sleep(800)
+        val start = BoardThemes.all.indexOfFirst { it.id == app.boardTheme.current.id }
+        val before = megabytes()
+        val along = BoardThemes.all.map {
+            compose.onNodeWithTag("theme-next").performClick()
+            repeat(4) {
+                compose.mainClock.advanceTimeBy(100)
+                Thread.sleep(90)
+            }
+            megabytes()
+        }
+        Log.i("KsLudoTimes", "memory in MB with the chooser open: $before, then $along")
+        // One more step, so that the board behind has something to draw when the chooser closes.
+        compose.onNodeWithTag("theme-next").performClick()
+        compose.onNodeWithTag("theme-done").performClick()
+        waitFor("the game") { !shown("theme-chooser") }
+        assertEquals(BoardThemes.all[(start + 1) % BoardThemes.all.size].id, app.boardTheme.current.id)
+        waitFor("the new board on the screen") { boardColours().zip(old).count { (a, b) -> a != b } > old.size / 3 }
+        // The total goes up and down with the clearing of memory; what one more board costs does not.
+        val each = along.zipWithNext { a, b -> b - a }.sorted()[along.size / 2]
+        assertTrue("$each MB for each board: $before, then $along", each < MOST_MEGABYTES_A_BOARD)
+    }
+
     /** With three people the pad of the person opposite turns, the computer's never. */
     @Test
     fun thePadOfThePersonOppositeTurns() {
@@ -464,5 +505,6 @@ class LifelikeBoardTest {
 
     private companion object {
         const val WAIT_MILLIS = 10_000L
+        const val MOST_MEGABYTES_A_BOARD = 6
     }
 }

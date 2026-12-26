@@ -34,6 +34,7 @@ A review finding is closed only when a check fails without the repair and passes
 | A forced stop within 100 ms could give a roll again | Written down as not proven, not tried | `aRollIsOnTheDiskAtOnce` |
 | No board on the first screen with names and rules open | Each was opened alone, never both | `everyScreenAtThisSize` opens both |
 | Another spelling of "version" in Hindi | The language check knows words to avoid, not other spellings of the right one | All texts compared with `hindi-terms.json` by hand; the check itself belongs in ks-utility |
+| Boards drawn at full size behind the chooser, over 520 MB on the tablet | Its memory was measured with one board, never after going through all | `allBoardsInAGameStaySmall`: 2 MB more for each board, 14 to 15 MB before the repair (at the size of the tablet) |
 
 Three rules follow from it: a picture in a test always comes with an assertion; a test that failed once is explained before the version is called ready; what the hand-over lists as "not proven" is tried before the review, not left to it.
 

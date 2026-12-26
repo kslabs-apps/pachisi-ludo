@@ -61,10 +61,15 @@ private const val BG_WASH = 0.85f
 fun ThemeBackground(bg: ResolvedBackground, modifier: Modifier = Modifier) {
     val tilePx = (BG_TILE_PX * (LocalDensity.current.density / 2f).coerceIn(0.85f, 1.5f)).toInt()
     var tile by remember { mutableStateOf<ShaderBrush?>(null) }
-    LaunchedEffect(bg.id, tilePx) {
+    var made by remember { mutableStateOf<Pair<String, Int>?>(null) }
+    val covered = LocalCovered.current
+    LaunchedEffect(bg.id, tilePx, covered) {
+        val wanted = bg.id to tilePx
+        if (made == wanted || (covered && tile != null)) return@LaunchedEffect
         tile = withContext(Dispatchers.Default) {
             ShaderBrush(ImageShader(bakeBackgroundTile(bg, tilePx).asImageBitmap(), TileMode.Repeated, TileMode.Repeated))
         }
+        made = wanted
     }
     Canvas(modifier.fillMaxSize()) { tile?.let { drawRect(it) } ?: drawRect(bg.base) }
 }
