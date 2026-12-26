@@ -1,5 +1,6 @@
 # 2026-12-26
 
+* **CI**: the last job of `ci.yml`, `ci-pass`, succeeds only when every other job succeeded, so that `main` can require it; needed before releases run without an approval click (solo mode, D82).
 * **Review of 1.3.0**: the pad of a person opposite turns as a whole, the computer's never; all boards in sight in the chooser; the board stays on the first screen; the focus comes back after a floating window; `LD-007`, `LD-008` ([Screens](screens.md)).
 * **Second review of 1.3.0**: what the board chooser covers draws no new board until the chooser is closed; `LD-010`, `allBoardsInAGameStaySmall` ([Testing](testing.md)).
 
