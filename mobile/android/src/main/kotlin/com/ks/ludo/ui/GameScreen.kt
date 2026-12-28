@@ -554,6 +554,8 @@ private fun PlayerPad(
     val scheme = MaterialTheme.colorScheme
     val boardTheme = LocalBoardTheme.current
     val playerColor = boardTheme.colors[color].fill
+    val dice = LocalDice.current
+    val dieColor = dice.color.on(boardTheme, color)
     val seat = seatName(state.rules.mode, color, player.kind)
     val description = stringResource(
         R.string.pad_describe, spoken, seat,
@@ -665,14 +667,7 @@ private fun PlayerPad(
                             .size(dieSize)
                             .semantics { dieText?.let { contentDescription = it } },
                     ) {
-                        drawLifelikeDie(
-                            pips = die ?: 5,
-                            theme = boardTheme,
-                            ready = ready,
-                            accent = scheme.primary,
-                            onAccent = scheme.onPrimary,
-                            tumble = rolling?.invoke() ?: 1f,
-                        )
+                        drawGameDie(dice.look, dieColor, pips = die ?: 5, ready = ready, tumble = rolling?.invoke() ?: 1f)
                     }
                     if (!arrowPointsRight) {
                         Canvas(Modifier.size(width = arrowSize * 0.65f, height = arrowSize)) {

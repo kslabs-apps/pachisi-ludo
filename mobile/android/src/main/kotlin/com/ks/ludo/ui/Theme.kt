@@ -71,7 +71,7 @@ private val DarkBoard = BoardColors(
 )
 
 val LocalBoardColors = staticCompositionLocalOf { LightBoard }
-val LocalBoardTheme = staticCompositionLocalOf { BoardThemes.CLOTH }
+val LocalBoardTheme = staticCompositionLocalOf { BoardThemes.CLASSIC }
 
 /** Line heights leave room for Devanagari signs above and below the line. */
 private fun text(size: Int, line: Int, weight: FontWeight = FontWeight.Normal) =
@@ -98,7 +98,7 @@ private val LudoShapes = Shapes(
 )
 
 @Composable
-fun LudoTheme(boardTheme: BoardTheme = BoardThemes.CLOTH, content: @Composable () -> Unit) {
+fun LudoTheme(boardTheme: BoardTheme = BoardThemes.CLASSIC, content: @Composable () -> Unit) {
     val dark = isSystemInDarkTheme()
     CompositionLocalProvider(
         LocalBoardTheme provides boardTheme,

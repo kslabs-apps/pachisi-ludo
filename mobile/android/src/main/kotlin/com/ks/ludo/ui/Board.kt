@@ -80,12 +80,12 @@ internal const val FRAME_INSET_FRACTION = 0.016f
 internal class Spot(val at: Offset, val scale: Float = 1f)
 
 /** Where every token stands. Tokens that share a square stand side by side, smaller. */
-internal fun spots(players: List<Player>): Map<Pair<LudoColor, Int>, Spot> {
+internal fun spots(players: List<Player>, inwards: Float = 0f): Map<Pair<LudoColor, Int>, Spot> {
     val result = mutableMapOf<Pair<LudoColor, Int>, Spot>()
     val onCells = players.flatMap { p -> p.tokens.mapIndexed { i, position -> Triple(p.color, i, position) } }
         .filter { (color, token, position) ->
             when (position) {
-                Position.YARD -> result[color to token] = Spot(yardSpot(color, token), 1.3f)
+                Position.YARD -> result[color to token] = Spot(yardSpot(color, token, inwards), 1.3f)
                 Position.HOME -> result[color to token] = Spot(homeSpot(color, token), 0.56f)
                 else -> return@filter true
             }
@@ -110,8 +110,12 @@ internal fun spots(players: List<Player>): Map<Pair<LudoColor, Int>, Spot> {
     return result
 }
 
-private fun yardSpot(color: LudoColor, token: Int): Offset =
-    yards.getValue(color) + Offset(if (token % 2 == 0) 2.1f else 3.9f, if (token < 2) 2.1f else 3.9f)
+internal fun yardSpot(color: LudoColor, token: Int, inwards: Float = 0f): Offset = yards.getValue(color).let { yard ->
+    yard + Offset(if (token % 2 == 0) 2.1f else 3.9f, if (token < 2) 2.1f else 3.9f) + towardsMiddle(yard) * inwards
+}
+
+/** One step from a home towards the middle of the board, along both sides. */
+private fun towardsMiddle(yard: Offset) = Offset(if (yard.x < 7f) 1f else -1f, if (yard.y < 7f) 1f else -1f)
 
 /** In the colour's own triangle: three tokens along its base, the fourth towards the middle. */
 private fun homeSpot(color: LudoColor, token: Int): Offset {
@@ -125,14 +129,14 @@ private fun homeSpot(color: LudoColor, token: Int): Offset {
     }
 }
 
-private fun cellCenter(color: LudoColor, token: Int, position: Int): Offset =
-    if (position == Position.YARD) yardSpot(color, token)
+private fun cellCenter(color: LudoColor, token: Int, position: Int, inwards: Float): Offset =
+    if (position == Position.YARD) yardSpot(color, token, inwards)
     else if (position == Position.HOME) homeSpot(color, token)
     else Board.cell(color, position).let { Offset(it.column + 0.5f, it.row + 0.5f) }
 
 /** Position and lift height of the moving token along its path. */
-private fun movingPose(move: Move, progress: Float): Pair<Offset, Float> {
-    val places = move.path.map { cellCenter(move.color, move.token, it) }
+private fun movingPose(move: Move, progress: Float, inwards: Float): Pair<Offset, Float> {
+    val places = move.path.map { cellCenter(move.color, move.token, it, inwards) }
     if (places.size < 2) return places.first() to 0f
     val way = progress.coerceIn(0f, 1f) * (places.size - 1)
     val leg = floor(way).toInt().coerceIn(0, places.size - 2)
@@ -143,9 +147,9 @@ private fun movingPose(move: Move, progress: Float): Pair<Offset, Float> {
 }
 
 /** Position and small settle bounce for a captured token running backwards to its yard. */
-private fun returningPose(captured: Captured, progress: Float): Pair<Offset, Float> {
+private fun returningPose(captured: Captured, progress: Float, inwards: Float): Pair<Offset, Float> {
     val returnPath = LifelikeMotion.captureReturnPath(captured)
-    val places = returnPath.map { cellCenter(captured.color, captured.token, it) }
+    val places = returnPath.map { cellCenter(captured.color, captured.token, it, inwards) }
     if (places.size < 2) return places.first() to 0f
     val way = progress.coerceIn(0f, 1f) * (places.size - 1)
     val leg = floor(way).toInt().coerceIn(0, places.size - 2)
@@ -185,7 +189,8 @@ fun BoardView(
     // What is on the screen: the tokens change together with the board, once that is drawn.
     var theme by remember { mutableStateOf(chosen) }
     val accent = MaterialTheme.colorScheme.primary
-    val places = remember(state.players) { spots(state.players) }
+    val inwards = theme.layout.inwards
+    val places = remember(state.players, inwards) { spots(state.players, inwards) }
     // From the top down, so that a tall token never hides the sign of the one below it.
     val drawn = remember(places) { places.entries.sortedBy { it.value.at.y } }
     val mover = state.movingColor
@@ -260,23 +265,34 @@ fun BoardView(
                 if (glowAlpha > 0f) {
                     val yardOrigin = boardOrigin + yards.getValue(activeTurn) * unit
                     val yardColor = theme.colors[activeTurn].fill
-                    drawRoundRect(
-                        brush = Brush.radialGradient(
-                            colors = listOf(theme.homeGlow.copy(alpha = 0.24f * glowAlpha), yardColor.copy(alpha = 0.36f * glowAlpha), Color.Transparent),
-                            center = yardOrigin + Offset(3f, 3f) * unit,
-                            radius = unit * 3.8f,
-                        ),
-                        topLeft = yardOrigin + Offset(unit * 0.08f, unit * 0.08f),
-                        size = Size(unit * 5.84f, unit * 5.84f),
-                        cornerRadius = CornerRadius(unit * 0.42f),
-                    )
-                    drawRoundRect(
-                        color = theme.homeGlow.copy(alpha = 0.55f * glowAlpha),
-                        topLeft = yardOrigin + Offset(unit * 0.14f, unit * 0.14f),
-                        size = Size(unit * 5.72f, unit * 5.72f),
-                        cornerRadius = CornerRadius(unit * 0.40f),
-                        style = Stroke(width = (unit * 0.11f).coerceAtLeast(2.2f)),
-                    )
+                    val round = theme.layout.home
+                    if (round != null) {
+                        val middle = yardOrigin + (Offset(3f, 3f) + towardsMiddle(yards.getValue(activeTurn)) * inwards) * unit
+                        val glow = Brush.radialGradient(
+                            0f to theme.homeGlow.copy(alpha = 0.24f * glowAlpha), 0.62f to yardColor.copy(alpha = 0.4f * glowAlpha), 1f to Color.Transparent,
+                            center = middle, radius = unit * (round + 0.75f),
+                        )
+                        drawCircle(glow, unit * (round + 0.75f), middle)
+                        drawCircle(theme.homeGlow.copy(alpha = 0.7f * glowAlpha), unit * round, middle, style = Stroke((unit * 0.13f).coerceAtLeast(2.2f)))
+                    } else {
+                        drawRoundRect(
+                            brush = Brush.radialGradient(
+                                colors = listOf(theme.homeGlow.copy(alpha = 0.24f * glowAlpha), yardColor.copy(alpha = 0.36f * glowAlpha), Color.Transparent),
+                                center = yardOrigin + Offset(3f, 3f) * unit,
+                                radius = unit * 3.8f,
+                            ),
+                            topLeft = yardOrigin + Offset(unit * 0.08f, unit * 0.08f),
+                            size = Size(unit * 5.84f, unit * 5.84f),
+                            cornerRadius = CornerRadius(unit * 0.42f),
+                        )
+                        drawRoundRect(
+                            color = theme.homeGlow.copy(alpha = 0.55f * glowAlpha),
+                            topLeft = yardOrigin + Offset(unit * 0.14f, unit * 0.14f),
+                            size = Size(unit * 5.72f, unit * 5.72f),
+                            cornerRadius = CornerRadius(unit * 0.40f),
+                            style = Stroke(width = (unit * 0.11f).coerceAtLeast(2.2f)),
+                        )
+                    }
                 }
             }
 
@@ -315,10 +331,10 @@ fun BoardView(
             // Moving / capturing token with fading thread dot trail.
             if (move != null) {
                 val p = moveProgress().coerceIn(0f, 1f)
-                val (pos, lift) = movingPose(move, p)
+                val (pos, lift) = movingPose(move, p, inwards)
                 if (reduceMotion) {
-                    val dest = cellCenter(move.color, move.token, move.path.last())
-                    val start = cellCenter(move.color, move.token, move.path.first())
+                    val dest = cellCenter(move.color, move.token, move.path.last(), inwards)
+                    val start = cellCenter(move.color, move.token, move.path.first(), inwards)
                     drawLifelikeToken(move.color, boardOrigin + start * unit, unit * 0.52f, theme, alpha = 1f - p)
                     drawLifelikeToken(move.color, boardOrigin + dest * unit, unit * 0.52f, theme, alpha = p)
                 } else {
@@ -327,7 +343,7 @@ fun BoardView(
                     for (stepBack in 1..4) {
                         val trailP = (p - stepBack * 0.055f).coerceAtLeast(0f)
                         if (trailP > 0f && trailP < p) {
-                            val (tPos, _) = movingPose(move, trailP)
+                            val (tPos, _) = movingPose(move, trailP, inwards)
                             drawCircle(
                                 color = trailColor.copy(alpha = (0.45f - stepBack * 0.09f).coerceAtLeast(0.08f)),
                                 radius = unit * (0.20f - stepBack * 0.03f),
@@ -347,7 +363,7 @@ fun BoardView(
                 // Short impact flash ring when landing on captured token(s).
                 val imp = impactProgress()
                 if (move.captured.isNotEmpty() && imp in 0.001f..0.999f) {
-                    val impactCenter = boardOrigin + cellCenter(move.color, move.token, move.path.last()) * unit
+                    val impactCenter = boardOrigin + cellCenter(move.color, move.token, move.path.last(), inwards) * unit
                     drawCircle(
                         color = theme.cornerOrnament.copy(alpha = (1f - imp) * 0.9f),
                         radius = unit * (0.35f + imp * 1.1f),
@@ -361,12 +377,12 @@ fun BoardView(
                 if (move.captured.isNotEmpty() && cp > 0f) {
                     for (cap in move.captured) {
                         if (reduceMotion) {
-                            val from = boardOrigin + cellCenter(cap.color, cap.token, cap.position) * unit
-                            val to = boardOrigin + yardSpot(cap.color, cap.token) * unit
+                            val from = boardOrigin + cellCenter(cap.color, cap.token, cap.position, inwards) * unit
+                            val to = boardOrigin + yardSpot(cap.color, cap.token, inwards) * unit
                             drawLifelikeToken(cap.color, from, unit * 0.48f, theme, alpha = 1f - cp)
                             drawLifelikeToken(cap.color, to, unit * 0.56f, theme, alpha = cp)
                         } else {
-                            val (capPos, bounce) = returningPose(cap, cp)
+                            val (capPos, bounce) = returningPose(cap, cp, inwards)
                             drawLifelikeToken(
                                 color = cap.color,
                                 center = boardOrigin + capPos * unit,

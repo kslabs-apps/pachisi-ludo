@@ -30,6 +30,9 @@ import com.ks.ludo.engine.Rules
 import com.ks.ludo.engine.SavedGame
 import com.ks.ludo.ui.BoardBgMode
 import com.ks.ludo.ui.BoardThemes
+import com.ks.ludo.ui.DiceColor
+import com.ks.ludo.ui.DiceLook
+import com.ks.ludo.ui.DicePreference
 import com.ks.ludo.ui.GameSpeed
 import com.ks.ludo.ui.GameSpeedPreference
 import com.ks.ludo.ui.bakeBoardBitmap
@@ -41,6 +44,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
+import org.junit.Assert.assertFalse
 
 /** The lifelike board on a device (DEV build only): a tap in the middle of an animation, and pictures of every board. */
 @RunWith(AndroidJUnit4::class)
@@ -64,6 +68,8 @@ class LifelikeBoardTest {
             app.boardTheme.setBoard(BoardThemes.all.first())
             app.boardTheme.setBackground(BoardBgMode.MATCH_BOARD)
             app.speed.set(GameSpeed.NORMAL)
+            app.dice.choose(DiceLook.CLASSIC)
+            app.dice.choose(DiceColor.BOARD)
         }
         prefs.edit().clear().commit()
     }
@@ -122,6 +128,31 @@ class LifelikeBoardTest {
             tapBoardAfter(60)
         }
         waitFor("the die") { shown("roll") }
+    }
+
+    /** The die chosen in the middle of a game is kept, is the one in the game, and every look rolls to its end. */
+    @Test
+    fun theDieCanBeChosen() {
+        open(state(listOf(3, 20, -1, -1), listOf(0, 10, -1, -1)), 4)
+        compose.onNodeWithTag("open-themes").performClick()
+        waitFor("the boards") { shown("theme-dice") }
+        compose.onNodeWithTag("theme-dice").performClick()
+        waitFor("the dice") { shown("dice-chooser") && !shown("theme-chooser") }
+        assertTrue("the first dice are in sight", wholeInSight("dice-classic"))
+        assertFalse("the classic die has no colour to choose", shown("dice-color-pink"))
+        for (look in DiceLook.entries.reversed()) {
+            compose.onNodeWithTag("dice-${look.id}").performScrollTo().performClick()
+            assertEquals(look, app.dice.look)
+        }
+        compose.onNodeWithTag("dice-hindi").performScrollTo().performClick()
+        compose.onNodeWithTag("dice-color-pink").performScrollTo().performClick()
+        compose.onNodeWithTag("dice-preview").performClick()
+        compose.onNodeWithTag("dice-done").performClick()
+        waitFor("the game") { !shown("dice-chooser") }
+        val kept = DicePreference(app.getSharedPreferences("settings", Context.MODE_PRIVATE))
+        assertEquals(DiceLook.HINDI to DiceColor.PINK, kept.look to kept.color)
+        rollAndWait()
+        assertEquals(Phase.MOVE, app.game.game?.phase)
     }
 
     /** With a remote only the middle key is needed to roll, to move the first token and to roll again. */
@@ -412,6 +443,13 @@ class LifelikeBoardTest {
         compose.onNodeWithTag("open-themes").performClick()
         waitFor("the chooser") { shown("theme-chooser") }
         picture("chooser")
+        // Every die, in a game and in its own chooser.
+        compose.onNodeWithTag("theme-dice").performClick()
+        waitFor("the dice") { shown("dice-chooser") }
+        for (look in DiceLook.entries) {
+            instrumentation.runOnMainSync { app.dice.choose(look); app.dice.choose(DiceColor.entries[(look.ordinal + 1) % DiceColor.entries.size]) }
+            picture("dice-${look.id}")
+        }
     }
 
     /** How long each board takes to draw at the size of a phone; it is drawn once, off the main thread. */

@@ -41,7 +41,7 @@ enum class EdgeKind {
 
 /** Token silhouette drawn with light, rim highlight, shadow, and the player's shape mark. */
 enum class TokenStyle {
-    UPRIGHT_PIN, BUTTON, DIYA, BAUBLE, ACORN, CARVED_STONE, WATCHTOWER, SHELL, STAR_PIN, BALLOON,
+    MAP_PIN, DISC, UPRIGHT_PIN, BUTTON, DIYA, BAUBLE, ACORN, CARVED_STONE, WATCHTOWER, SHELL, STAR_PIN, BALLOON,
     LADDU, ROCKET, INLAID_STONE, MARBLE, FLAG_PIN, BOAT, DHOLAK, LANTERN
 }
 
@@ -50,14 +50,14 @@ enum class TokenStyle {
 data class ResolvedBackground(
     val id: String,
     val surface: SurfaceKind,
-    val pattern: YardMotif,
+    val pattern: YardMotif?,
     val base: Color,
     val motif: Color,
 )
 
 /**
  * Pure data definition for one board or theme. Drawing code dispatches strictly on
- * [surface], [motif], [edge], and [tokenStyle] — never on [id] (Spec 18 §2b).
+ * [layout], [surface], [motif], [edge], and [tokenStyle] — never on [id] (Spec 18 §2b).
  */
 @Immutable
 data class BoardTheme(
@@ -73,11 +73,11 @@ data class BoardTheme(
     val boardRimShadow: Color,
     val bgBase: Color,
     val bgMotif: Color,
-    val diceFace: Color,
-    val diceInk: Color,
-    val diceRim: Color,
     val cellRecess: Color,
     val cornerOrnament: Color,
+    val layout: BoardLayout = BoardLayout.FRAME,
+    /** The quiet figures on the table around it, if any. */
+    val backgroundMotif: YardMotif? = motif,
 ) {
     val homeGlow: Color get() = colors.thread
 }
@@ -105,10 +105,33 @@ private fun boardDyes(
 )
 
 /**
- * Registry of all 2 classic boards (Cloth, Wood) and 17 original themes approved in Spec 18.
- * Order matches the chooser: Cloth (A, default), Wood (B), then the 17 themes.
+ * All boards in the order of the chooser: Classic (the default), eight with a structure of their own, then Cloth,
+ * Wood and the 17 themes of Spec 18, which share one structure.
  */
 object BoardThemes {
+    /** The default board: the Ludo everybody knows. */
+    val CLASSIC = BoardTheme(
+        id = "classic",
+        nameRes = R.string.board_classic,
+        surface = SurfaceKind.CLOTH,
+        motif = YardMotif.STITCHED,
+        edge = EdgeKind.HEM,
+        tokenStyle = TokenStyle.MAP_PIN,
+        colors = BoardColors(
+            dyes = boardDyes(0xFFE23B32, 0xFF1F9D4D, 0xFFF7C21B, 0xFF2A74D6),
+            cell = Color(0xFFFFFFFF), line = SoftGrid, thread = Color(0xFFFFFFFF), ink = Color(0xFF1D1B16), mark = Color(0xFF6A675F),
+        ),
+        boardRim = Color(0xFF1F4FA3),
+        boardRimLight = Color(0xFF1F4FA3),
+        boardRimShadow = Color(0xFF1F4FA3),
+        bgBase = Color(0xFF1F4FA3),
+        bgMotif = Color(0xFF3D6BBB),
+        cellRecess = Color(0x181F1B16),
+        cornerOrnament = Color(0xFFF7C21B),
+        layout = BoardLayout.CLASSIC,
+        backgroundMotif = null,
+    )
+
     val CLOTH = BoardTheme(
         id = "cloth",
         nameRes = R.string.board_cloth,
@@ -125,9 +148,6 @@ object BoardThemes {
         boardRimShadow = Color(0xFF172D4A),
         bgBase = Color(0xFF254873),
         bgMotif = Color(0xFF396191),
-        diceFace = WarmIvory,
-        diceInk = DarkInk,
-        diceRim = Color(0xFFC9A66B),
         cellRecess = Color(0x181F1B16),
         cornerOrnament = Color(0xFFEBD7A8),
     )
@@ -148,14 +168,181 @@ object BoardThemes {
         boardRimShadow = Color(0xFF3D2413),
         bgBase = Color(0xFF54341F),
         bgMotif = Color(0xFF6F472B),
-        diceFace = Color(0xFFFFF6E4),
-        diceInk = Color(0xFF2B1A0D),
-        diceRim = Color(0xFFC89B54),
         cellRecess = Color(0x224A321A),
         cornerOrnament = Color(0xFFE3B96A),
     )
 
     val all: List<BoardTheme> = listOf(
+        CLASSIC,
+        // Boards with a structure of their own ([BoardLayout]).
+        BoardTheme(
+            id = "old_pachisi",
+            nameRes = R.string.board_old_pachisi,
+            surface = SurfaceKind.CLOTH,
+            motif = YardMotif.RANGOLI,
+            edge = EdgeKind.HEM,
+            tokenStyle = TokenStyle.UPRIGHT_PIN,
+            colors = BoardColors(
+                dyes = boardDyes(0xFFB3262A, 0xFF2F6B3C, 0xFFDC9D1F, 0xFF26508F),
+                cell = Color(0xFFF6E6C4), line = SoftGrid, thread = Color(0xFFFFF3D6), ink = Color(0xFF2A0F0A), mark = Color(0xFF8C1F2B),
+            ),
+            boardRim = Color(0xFF8C1F2B),
+            boardRimLight = Color(0xFF8C1F2B),
+            boardRimShadow = Color(0xFF8C1F2B),
+            bgBase = Color(0xFF5B2A1C),
+            bgMotif = Color(0xFF7A3B28),
+            cellRecess = Color(0x181F1B16),
+            cornerOrnament = Color(0xFFE9C46A),
+            layout = BoardLayout.PACHISI,
+            backgroundMotif = null,
+        ),
+        BoardTheme(
+            id = "garden",
+            nameRes = R.string.board_garden,
+            surface = SurfaceKind.STONE,
+            motif = YardMotif.LEAF_MOSS,
+            edge = EdgeKind.HEM,
+            tokenStyle = TokenStyle.DISC,
+            colors = BoardColors(
+                dyes = boardDyes(0xFFD8433C, 0xFF0E7A4A, 0xFFF3C12F, 0xFF2F6FD0),
+                cell = Color(0xFFEFE9DA), line = SoftGrid, thread = Color(0xFFFFFDF2), ink = Color(0xFF1D2B1F), mark = Color(0xFF8A8068),
+            ),
+            boardRim = Color(0xFF2D5A34),
+            boardRimLight = Color(0xFF2D5A34),
+            boardRimShadow = Color(0xFF2D5A34),
+            bgBase = Color(0xFF2D5A34),
+            bgMotif = Color(0xFF4B7F4F),
+            cellRecess = Color(0x181F1B16),
+            cornerOrnament = Color(0xFFF3C12F),
+            layout = BoardLayout.GARDEN,
+            backgroundMotif = YardMotif.LEAF_MOSS,
+        ),
+        BoardTheme(
+            id = "metro",
+            nameRes = R.string.board_metro,
+            surface = SurfaceKind.MARBLE,
+            motif = YardMotif.ORBIT,
+            edge = EdgeKind.HEM,
+            tokenStyle = TokenStyle.DISC,
+            colors = BoardColors(
+                dyes = boardDyes(0xFFE0322F, 0xFF0A9A55, 0xFFF0AE00, 0xFF1C63C9),
+                cell = Color(0xFFFFFFFF), line = SoftGrid, thread = Color(0xFFFFFFFF), ink = Color(0xFF39424E), mark = Color(0xFF39424E),
+            ),
+            boardRim = Color(0xFF39424E),
+            boardRimLight = Color(0xFF39424E),
+            boardRimShadow = Color(0xFF39424E),
+            bgBase = Color(0xFFC9D1DB),
+            bgMotif = Color(0xFFAAB5C2),
+            cellRecess = Color(0x181F1B16),
+            cornerOrnament = Color(0xFF39424E),
+            layout = BoardLayout.METRO,
+            backgroundMotif = null,
+        ),
+        BoardTheme(
+            id = "chakra",
+            nameRes = R.string.board_chakra,
+            surface = SurfaceKind.NIGHT,
+            motif = YardMotif.RANGOLI,
+            edge = EdgeKind.HEM,
+            tokenStyle = TokenStyle.DISC,
+            colors = BoardColors(
+                dyes = boardDyes(0xFFE4572E, 0xFF17A398, 0xFFFFC914, 0xFF4D6CFA),
+                cell = Color(0xFFF4EEFC), line = SoftGrid, thread = Color(0xFFFFFFFF), ink = Color(0xFF1E1238), mark = Color(0xFF6B4FB0),
+            ),
+            boardRim = Color(0xFF3D2A66),
+            boardRimLight = Color(0xFF3D2A66),
+            boardRimShadow = Color(0xFF3D2A66),
+            bgBase = Color(0xFF2B1D4A),
+            bgMotif = Color(0xFF4B3580),
+            cellRecess = Color(0x181F1B16),
+            cornerOrnament = Color(0xFFFFC914),
+            layout = BoardLayout.CHAKRA,
+            backgroundMotif = YardMotif.RANGOLI,
+        ),
+        BoardTheme(
+            id = "four_forts",
+            nameRes = R.string.board_four_forts,
+            surface = SurfaceKind.SAND,
+            motif = YardMotif.CARVED_SANDSTONE,
+            edge = EdgeKind.HEM,
+            tokenStyle = TokenStyle.UPRIGHT_PIN,
+            colors = BoardColors(
+                dyes = boardDyes(0xFFB5382A, 0xFF3D7A45, 0xFFE0A526, 0xFF345FA3),
+                cell = Color(0xFFF7EBCF), line = SoftGrid, thread = Color(0xFFFFF6E0), ink = Color(0xFF3A2412), mark = Color(0xFF9A7438),
+            ),
+            boardRim = Color(0xFF9A6B34),
+            boardRimLight = Color(0xFF9A6B34),
+            boardRimShadow = Color(0xFF9A6B34),
+            bgBase = Color(0xFFC79A5B),
+            bgMotif = Color(0xFFA87A40),
+            cellRecess = Color(0x181F1B16),
+            cornerOrnament = Color(0xFFE0A526),
+            layout = BoardLayout.FORTS,
+            backgroundMotif = YardMotif.CARVED_SANDSTONE,
+        ),
+        BoardTheme(
+            id = "night_sky",
+            nameRes = R.string.board_night_sky,
+            surface = SurfaceKind.NIGHT,
+            motif = YardMotif.CONSTELLATION,
+            edge = EdgeKind.HEM,
+            tokenStyle = TokenStyle.DISC,
+            colors = BoardColors(
+                dyes = boardDyes(0xFFFF5A52, 0xFF35D07F, 0xFFFFD23F, 0xFF4DA3FF, onRed = DarkInk, onGreen = DarkInk, onBlue = DarkInk),
+                cell = Color(0xFF1D2757), line = SoftGrid, thread = Color(0xFFFFFFFF), ink = Color(0xFF05070F), mark = Color(0xFF7F93E8),
+            ),
+            boardRim = Color(0xFF0D1330),
+            boardRimLight = Color(0xFF0D1330),
+            boardRimShadow = Color(0xFF0D1330),
+            bgBase = Color(0xFF05070F),
+            bgMotif = Color(0xFF2B3A7A),
+            cellRecess = Color(0x181F1B16),
+            cornerOrnament = Color(0xFFFFD23F),
+            layout = BoardLayout.NIGHT,
+            backgroundMotif = YardMotif.CONSTELLATION,
+        ),
+        BoardTheme(
+            id = "notebook",
+            nameRes = R.string.board_notebook,
+            surface = SurfaceKind.PARCHMENT,
+            motif = YardMotif.COMPASS_MAP,
+            edge = EdgeKind.HEM,
+            tokenStyle = TokenStyle.DISC,
+            colors = BoardColors(
+                dyes = boardDyes(0xFFD0302F, 0xFF17803F, 0xFFC98A00, 0xFF1F55B5),
+                cell = Color(0xFFFDFCF5), line = SoftGrid, thread = Color(0xFFFFFFFF), ink = Color(0xFF33415C), mark = Color(0xFF33415C),
+            ),
+            boardRim = Color(0xFF52667A),
+            boardRimLight = Color(0xFF52667A),
+            boardRimShadow = Color(0xFF52667A),
+            bgBase = Color(0xFF6B7F93),
+            bgMotif = Color(0xFF8799AB),
+            cellRecess = Color(0x181F1B16),
+            cornerOrnament = Color(0xFFC98A00),
+            layout = BoardLayout.NOTEBOOK,
+            backgroundMotif = null,
+        ),
+        BoardTheme(
+            id = "holi",
+            nameRes = R.string.board_holi,
+            surface = SurfaceKind.CLOTH,
+            motif = YardMotif.BUNTING,
+            edge = EdgeKind.HEM,
+            tokenStyle = TokenStyle.BALLOON,
+            colors = BoardColors(
+                dyes = boardDyes(0xFFE8345F, 0xFF19A65A, 0xFFFFB800, 0xFF2D7FE0),
+                cell = Color(0xFFFFFFFF), line = SoftGrid, thread = Color(0xFFFFFFFF), ink = Color(0xFF2B1840), mark = Color(0xFF8A4FBF),
+            ),
+            boardRim = Color(0xFF8A4FBF),
+            boardRimLight = Color(0xFF8A4FBF),
+            boardRimShadow = Color(0xFF8A4FBF),
+            bgBase = Color(0xFF6E3A9E),
+            bgMotif = Color(0xFF9B63CC),
+            cellRecess = Color(0x181F1B16),
+            cornerOrnament = Color(0xFFFFB800),
+            layout = BoardLayout.HOLI,
+            backgroundMotif = YardMotif.BUNTING,
+        ),
         CLOTH,
         WOOD,
         // 1. Needle and thread
@@ -175,9 +362,6 @@ object BoardThemes {
             boardRimShadow = Color(0xFF1D2C44),
             bgBase = Color(0xFF2A3E5C),
             bgMotif = Color(0xFF445F87),
-            diceFace = Color(0xFFFFFAF0),
-            diceInk = Color(0xFF23324A),
-            diceRim = Color(0xFFD6B982),
             cellRecess = Color(0x1825344B),
             cornerOrnament = Color(0xFFF3DFAF),
         ),
@@ -198,9 +382,6 @@ object BoardThemes {
             boardRimShadow = Color(0xFF240B30),
             bgBase = Color(0xFF311142),
             bgMotif = Color(0xFF5A2773),
-            diceFace = Color(0xFFFFF3CF),
-            diceInk = Color(0xFF421552),
-            diceRim = Color(0xFFE6A92E),
             cellRecess = Color(0x206B3A00),
             cornerOrnament = Color(0xFFFFB830),
         ),
@@ -221,9 +402,6 @@ object BoardThemes {
             boardRimShadow = Color(0xFF0E2B1C),
             bgBase = Color(0xFF1A3A4A),
             bgMotif = Color(0xFF356478),
-            diceFace = CrispWhite,
-            diceInk = Color(0xFF8C1D22),
-            diceRim = Color(0xFFD9A93B),
             cellRecess = Color(0x181B4352),
             cornerOrnament = Color(0xFFF2FAFD),
         ),
@@ -244,9 +422,6 @@ object BoardThemes {
             boardRimShadow = Color(0xFF1D2E15),
             bgBase = Color(0xFF233A1E),
             bgMotif = Color(0xFF3B5E31),
-            diceFace = Color(0xFFF8F6E8),
-            diceInk = Color(0xFF24381B),
-            diceRim = Color(0xFF7F9F59),
             cellRecess = Color(0x1A2E4226),
             cornerOrnament = Color(0xFFA5CF6E),
         ),
@@ -267,9 +442,6 @@ object BoardThemes {
             boardRimShadow = Color(0xFF5A3B1B),
             bgBase = Color(0xFF7A532B),
             bgMotif = Color(0xFF9E703F),
-            diceFace = Color(0xFFFDF2DA),
-            diceInk = Color(0xFF452C12),
-            diceRim = Color(0xFFC29045),
             cellRecess = Color(0x22664620),
             cornerOrnament = Color(0xFFE9BF6F),
         ),
@@ -290,9 +462,6 @@ object BoardThemes {
             boardRimShadow = Color(0xFF2C1B11),
             bgBase = Color(0xFF442B1E),
             bgMotif = Color(0xFF634230),
-            diceFace = Color(0xFFFFF3DD),
-            diceInk = Color(0xFF2E1B10),
-            diceRim = Color(0xFFD99848),
             cellRecess = Color(0x243E2716),
             cornerOrnament = Color(0xFFFFA93A),
         ),
@@ -313,9 +482,6 @@ object BoardThemes {
             boardRimShadow = Color(0xFF0A3240),
             bgBase = Color(0xFF0F4C60),
             bgMotif = Color(0xFF1F748D),
-            diceFace = Color(0xFFF3FCFC),
-            diceInk = Color(0xFF0F3B4A),
-            diceRim = Color(0xFF55B2BF),
             cellRecess = Color(0x18115060),
             cornerOrnament = Color(0xFFF2D6B3),
         ),
@@ -336,9 +502,6 @@ object BoardThemes {
             boardRimShadow = Color(0xFF0D1129),
             bgBase = Color(0xFF101533),
             bgMotif = Color(0xFF27326B),
-            diceFace = Color(0xFFF4F5FC),
-            diceInk = Color(0xFF161D42),
-            diceRim = Color(0xFFDAB95E),
             cellRecess = Color(0x1C141A3F),
             cornerOrnament = Color(0xFFFFE590),
         ),
@@ -359,9 +522,6 @@ object BoardThemes {
             boardRimShadow = Color(0xFF4F1728),
             bgBase = Color(0xFF1E5470),
             bgMotif = Color(0xFF357B9E),
-            diceFace = CrispWhite,
-            diceInk = Color(0xFF6B1E38),
-            diceRim = Color(0xFFEDA628),
             cellRecess = Color(0x185B2D18),
             cornerOrnament = Color(0xFFFFCE4B),
         ),
@@ -382,9 +542,6 @@ object BoardThemes {
             boardRimShadow = Color(0xFF6B4812),
             bgBase = Color(0xFF6E2845),
             bgMotif = Color(0xFF994264),
-            diceFace = Color(0xFFFFF7E8),
-            diceInk = Color(0xFF63213B),
-            diceRim = Color(0xFFD69F3D),
             cellRecess = Color(0x1A6B2D3E),
             cornerOrnament = Color(0xFFFFE08A),
         ),
@@ -405,9 +562,6 @@ object BoardThemes {
             boardRimShadow = Color(0xFF0B1626),
             bgBase = Color(0xFF0C1529),
             bgMotif = Color(0xFF1E365C),
-            diceFace = Color(0xFFEEF7FF),
-            diceInk = Color(0xFF102442),
-            diceRim = Color(0xFF4AD0BA),
             cellRecess = Color(0x1E0D2038),
             cornerOrnament = Color(0xFF70F0D8),
         ),
@@ -428,9 +582,6 @@ object BoardThemes {
             boardRimShadow = Color(0xFF7A7368),
             bgBase = Color(0xFF295D5B),
             bgMotif = Color(0xFF3E807D),
-            diceFace = CrispWhite,
-            diceInk = Color(0xFF233033),
-            diceRim = Color(0xFFC9A96E),
             cellRecess = Color(0x142A3234),
             cornerOrnament = Color(0xFF5BB5B0),
         ),
@@ -451,9 +602,6 @@ object BoardThemes {
             boardRimShadow = Color(0xFF2E1A0C),
             bgBase = Color(0xFF3D2414),
             bgMotif = Color(0xFF5C3820),
-            diceFace = Color(0xFFFDF3DF),
-            diceInk = Color(0xFF2B190C),
-            diceRim = Color(0xFFC7944A),
             cellRecess = Color(0x224F3216),
             cornerOrnament = Color(0xFF8DD8E8),
         ),
@@ -474,9 +622,6 @@ object BoardThemes {
             boardRimShadow = Color(0xFF1A2B3D),
             bgBase = Color(0xFF233C54),
             bgMotif = Color(0xFF3F6487),
-            diceFace = Color(0xFFF5FAFD),
-            diceInk = Color(0xFF193045),
-            diceRim = Color(0xFF91B7D1),
             cellRecess = Color(0x181D344A),
             cornerOrnament = Color(0xFFE5EDF2),
         ),
@@ -497,9 +642,6 @@ object BoardThemes {
             boardRimShadow = Color(0xFF3B2611),
             bgBase = Color(0xFF1D4F63),
             bgMotif = Color(0xFF2D6F8A),
-            diceFace = Color(0xFFFCF0D4),
-            diceInk = Color(0xFF38230E),
-            diceRim = Color(0xFFB58643),
             cellRecess = Color(0x225A3E1E),
             cornerOrnament = Color(0xFFE6BE6A),
         ),
@@ -520,9 +662,6 @@ object BoardThemes {
             boardRimShadow = Color(0xFF1D0A30),
             bgBase = Color(0xFF1E0E33),
             bgMotif = Color(0xFF42216B),
-            diceFace = Color(0xFFFFF7E6),
-            diceInk = Color(0xFF2A1245),
-            diceRim = Color(0xFFE8A233),
             cellRecess = Color(0x1E240E3D),
             cornerOrnament = Color(0xFFFFD95E),
         ),
@@ -543,9 +682,6 @@ object BoardThemes {
             boardRimShadow = Color(0xFF1B1520),
             bgBase = Color(0xFF231D2E),
             bgMotif = Color(0xFF3E3452),
-            diceFace = Color(0xFFF5EFE6),
-            diceInk = Color(0xFF241B29),
-            diceRim = Color(0xFFD6933E),
             cellRecess = Color(0x201E1724),
             cornerOrnament = Color(0xFFFFAE42),
         ),
@@ -553,15 +689,15 @@ object BoardThemes {
 
     private val byIdMap: Map<String, BoardTheme> = all.associateBy { it.id }
 
-    /** Looks up a theme by [id]; missing or broken entries safely fall back to [CLOTH]. */
-    fun byId(id: String?): BoardTheme = if (id != null) byIdMap[id] ?: CLOTH else CLOTH
+    /** Looks up a theme by [id]; missing or broken entries safely fall back to [CLASSIC]. */
+    fun byId(id: String?): BoardTheme = if (id != null) byIdMap[id] ?: CLASSIC else CLASSIC
 
     /** Resolves the surrounding background layer for any `(theme, bgMode)` pair. */
     fun resolveBackground(theme: BoardTheme, bgMode: BoardBgMode): ResolvedBackground = when (bgMode) {
         BoardBgMode.MATCH_BOARD -> ResolvedBackground(
             id = "${theme.id}:match",
             surface = theme.surface,
-            pattern = theme.motif,
+            pattern = theme.backgroundMotif,
             base = theme.bgBase,
             motif = theme.bgMotif,
         )
@@ -591,7 +727,7 @@ object BoardThemes {
     }
 }
 
-/** Persisted player choice of board/theme and surrounding background (defaults: Cloth + Match). */
+/** Persisted player choice of board/theme and surrounding background (defaults: Classic + Match). */
 class BoardThemePreference(private val prefs: SharedPreferences) {
     var current: BoardTheme by mutableStateOf(BoardThemes.byId(prefs.getString(KEY_BOARD, null)))
         private set

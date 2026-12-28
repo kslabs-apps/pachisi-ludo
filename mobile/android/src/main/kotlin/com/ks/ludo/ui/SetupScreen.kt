@@ -24,6 +24,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
@@ -221,7 +223,17 @@ fun SetupScreen(
         // The fields are made only when someone asks for them.
         if (editing) {
             Hint(stringResource(R.string.setup_names_hint))
-            for (color in people) key(color) { NameField(color, names.getValue(color), last = color == people.last(), onDone = saveNames) }
+            val firstField = remember { BringIntoViewRequester() }
+            // On a low screen the fields would open out of sight.
+            LaunchedEffect(Unit) {
+                withFrameNanos { }
+                firstField.bringIntoView()
+            }
+            for (color in people) key(color) {
+                Box(if (color == people.first()) Modifier.bringIntoViewRequester(firstField) else Modifier) {
+                    NameField(color, names.getValue(color), last = color == people.last(), onDone = saveNames)
+                }
+            }
         } else if (namesSaved) {
             Text(
                 stringResource(R.string.setup_names_saved),

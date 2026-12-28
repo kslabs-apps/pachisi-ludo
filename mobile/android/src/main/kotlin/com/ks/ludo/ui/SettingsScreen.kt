@@ -2,6 +2,7 @@ package com.ks.ludo.ui
 
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -39,6 +40,7 @@ import androidx.core.os.LocaleListCompat
 import com.ks.ludo.BuildConfig
 import com.ks.ludo.Demo
 import com.ks.ludo.R
+import com.ks.ludo.engine.LudoColor
 import com.ks.ludo.sound.SoundPlayer
 import com.ks.ludo.sound.SoundStyle
 import com.ks.utility.theme.ThemeMode
@@ -51,6 +53,7 @@ fun SettingsScreen(
     speed: GameSpeedPreference,
     sound: SoundPlayer,
     onOpenBoardChooser: () -> Unit,
+    onOpenDiceChooser: () -> Unit,
     onBack: () -> Unit,
     /** "Updates"; nothing in the Google Play build. */
     updates: @Composable () -> Unit,
@@ -60,7 +63,13 @@ fun SettingsScreen(
     val language = AppCompatDelegate.getApplicationLocales()[0]?.language.orEmpty()
     val look = @Composable {
         Section(stringResource(R.string.settings_look)) {
-            BoardRow(boardTheme.current, onOpenBoardChooser)
+            LookRow(stringResource(R.string.board_choose), stringResource(boardTheme.current.nameRes), "settings-board-chooser", onOpenBoardChooser) { BoardSwatchDot(boardTheme.current, it) }
+            val dice = LocalDice.current
+            val dye = dice.color.on(boardTheme.current, LudoColor.RED)
+            val dyed = if (dice.look.coloured) " · " + stringResource(dice.color.nameRes) else ""
+            LookRow(stringResource(R.string.dice_title), stringResource(dice.look.nameRes) + dyed, "settings-dice-chooser", onOpenDiceChooser) {
+                Canvas(it) { drawGameDie(dice.look, dye, 5) }
+            }
             Choices(
                 stringResource(R.string.common_theme_title),
                 listOf(
@@ -164,23 +173,19 @@ private fun Section(title: String, content: @Composable () -> Unit) {
     }
 }
 
+/** One line with a picture of what is chosen; it opens the page to choose from. */
 @Composable
-private fun BoardRow(theme: BoardTheme, onClick: () -> Unit) {
-    Surface(
-        onClick = onClick,
-        modifier = Modifier.fillMaxWidth().testTag("settings-board-chooser"),
-        shape = MaterialTheme.shapes.small,
-        color = Color.Transparent,
-    ) {
+private fun LookRow(title: String, chosen: String, tag: String, onClick: () -> Unit, picture: @Composable (Modifier) -> Unit) {
+    Surface(onClick = onClick, modifier = Modifier.fillMaxWidth().testTag(tag), shape = MaterialTheme.shapes.small, color = Color.Transparent) {
         Row(
             Modifier.heightIn(min = 56.dp).padding(vertical = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            BoardSwatchDot(theme, Modifier.size(32.dp))
+            picture(Modifier.size(44.dp))
             Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.board_choose), style = MaterialTheme.typography.bodyLarge)
-                Hint(stringResource(theme.nameRes))
+                Text(title, style = MaterialTheme.typography.bodyLarge)
+                Hint(chosen)
             }
             Text("›", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }

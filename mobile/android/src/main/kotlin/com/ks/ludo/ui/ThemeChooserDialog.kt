@@ -34,6 +34,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -45,6 +46,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.key.Key
@@ -65,6 +67,8 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -78,12 +82,13 @@ import kotlinx.coroutines.withContext
 /**
  * Free, ad-free board & background chooser (Spec 18 §2b & §2c).
  * Shows a live miniature board preview layered on the selected background, left/right cycling with
- * full TV D-pad support, background selector, and a responsive swatch grid for all 19 entries.
+ * full TV D-pad support, background selector, and a responsive swatch grid for all entries.
  * Safe to open and change live in the middle of a game.
  */
 @Composable
 fun ThemeChooserDialog(
     preference: BoardThemePreference,
+    onOpenDice: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     val selectedBoard = preference.current
@@ -100,7 +105,8 @@ fun ThemeChooserDialog(
                 .padding(16.dp),
             contentAlignment = Alignment.Center,
         ) {
-            val wide = maxWidth > 720.dp && maxWidth > maxHeight
+            val low = maxHeight < 480.dp
+            val wide = maxWidth > (if (low) 480.dp else 720.dp) && maxWidth > maxHeight
             // Upright, all the small boards are in sight at once: the preview gives way, and where even that is
             // not enough they stand in one row that goes on to the side.
             val inner = minOf(maxWidth, 560.dp) - 32.dp
@@ -108,8 +114,9 @@ fun ThemeChooserDialog(
             val rows = (BoardThemes.all.size + perRow - 1) / perRow
             val room = maxHeight - 238.dp - 110.dp * LocalDensity.current.fontScale
             val underGrid = room - (SWATCH + SWATCH_GAP) * rows
-            val oneRow = !wide && underGrid < SMALLEST_PREVIEW
+            val oneRow = if (wide) low else underGrid < SMALLEST_PREVIEW
             val preview = minOf(inner * 0.86f, 340.dp, maxOf(if (oneRow) room - SWATCH else underGrid, 120.dp))
+            val lowPreview = minOf(maxHeight - 40.dp, 260.dp)
             Surface(
                 modifier = Modifier
                     .widthIn(min = 280.dp, max = if (wide) 980.dp else 560.dp)
@@ -128,16 +135,16 @@ fun ThemeChooserDialog(
                         BoardThemePreview(
                             theme = selectedBoard,
                             bg = resolvedBg,
-                            modifier = Modifier.weight(1f).aspectRatio(1f).heightIn(max = 460.dp),
+                            modifier = if (low) Modifier.size(lowPreview) else Modifier.weight(1f).aspectRatio(1f).heightIn(max = 460.dp),
                         )
                         Column(Modifier.weight(1.1f)) {
                             Column(
                                 Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
                                 verticalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
-                                ChooserControls(selectedBoard, index, bgMode, preference)
+                                ChooserControls(selectedBoard, index, bgMode, preference, showTitle = !low, oneRow = oneRow, picturesFirst = low)
                             }
-                            Done(Modifier.padding(top = 12.dp), onDismiss)
+                            Done(Modifier.padding(top = 12.dp), onOpenDice, onDismiss)
                         }
                     }
                 } else {
@@ -162,7 +169,7 @@ fun ThemeChooserDialog(
                         }
                         // Always in sight; the pictures scroll above it.
                         HorizontalDivider()
-                        Done(Modifier.padding(vertical = 10.dp), onDismiss)
+                        Done(Modifier.padding(vertical = 10.dp), onOpenDice, onDismiss)
                     }
                 }
             }
@@ -178,6 +185,7 @@ private fun ChooserControls(
     preference: BoardThemePreference,
     showTitle: Boolean = true,
     oneRow: Boolean = false,
+    picturesFirst: Boolean = false,
 ) {
     val scheme = MaterialTheme.colorScheme
     if (showTitle) {
@@ -187,11 +195,16 @@ private fun ChooserControls(
             modifier = Modifier.semantics { heading() },
         )
     }
-    Text(
-        stringResource(R.string.board_all_free),
-        style = MaterialTheme.typography.bodySmall,
-        color = scheme.onSurfaceVariant,
-    )
+    if (picturesFirst) {
+        // On a low screen the pictures are what must be in sight; the rest scrolls under them.
+        BoardPictures(selectedBoard, preference, oneRow)
+    } else {
+        Text(
+            stringResource(R.string.board_any_time),
+            style = MaterialTheme.typography.bodySmall,
+            color = scheme.onSurfaceVariant,
+        )
+    }
 
     // Large left/right cycling row with theme name & position count. With a remote or a keyboard, left and right
     // change the board only while this row has the focus; up and down leave it (LD-006).
@@ -259,7 +272,14 @@ private fun ChooserControls(
         }
     }
 
-    // Quick swatch jump strip across all 19 boards & themes.
+    if (!picturesFirst) BoardPictures(selectedBoard, preference, oneRow)
+}
+
+/** A small picture of every board, to jump to it. */
+@Composable
+private fun BoardPictures(selectedBoard: BoardTheme, preference: BoardThemePreference, oneRow: Boolean) {
+    val scheme = MaterialTheme.colorScheme
+    val index = BoardThemes.indexOf(selectedBoard)
     val swatches = @Composable {
         for (entry in BoardThemes.all) {
             val isChosen = entry.id == selectedBoard.id
@@ -282,17 +302,10 @@ private fun ChooserControls(
                     isChosen -> BorderStroke(3.dp, scheme.primary)
                     else -> BorderStroke(1.dp, scheme.outlineVariant)
                 },
-                color = entry.boardRim,
+                // A pale gap inside the frame: a green frame alone is lost on a green board.
+                color = if (isChosen || focused) scheme.surface else entry.bgBase,
             ) {
-                Canvas(Modifier.fillMaxSize().padding(4.dp)) {
-                    val half = size.width / 2f
-                    drawRect(entry.colors[LudoColor.RED].fill, Offset(0f, 0f), androidx.compose.ui.geometry.Size(half, half))
-                    drawRect(entry.colors[LudoColor.GREEN].fill, Offset(half, 0f), androidx.compose.ui.geometry.Size(half, half))
-                    drawRect(entry.colors[LudoColor.BLUE].fill, Offset(0f, half), androidx.compose.ui.geometry.Size(half, half))
-                    drawRect(entry.colors[LudoColor.YELLOW].fill, Offset(half, half), androidx.compose.ui.geometry.Size(half, half))
-                    drawCircle(entry.colors.cell, half * 0.42f, center)
-                    if (isChosen) drawCircle(entry.boardRim, half * 0.18f, center)
-                }
+                BoardMiniature(entry, Modifier.fillMaxSize().padding(if (isChosen || focused) 7.dp else 3.dp))
             }
         }
     }
@@ -310,16 +323,21 @@ private fun ChooserControls(
     }
 }
 
-private val SWATCH = 48.dp
+private val SWATCH = 56.dp
 private val SWATCH_GAP = 8.dp
 
 /** A preview smaller than this says too little about a board. */
 private val SMALLEST_PREVIEW = 180.dp
 
 @Composable
-private fun Done(modifier: Modifier, onDismiss: () -> Unit) {
-    Button(onClick = onDismiss, shape = MaterialTheme.shapes.small, modifier = modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("theme-done")) {
-        Text(stringResource(R.string.board_done))
+private fun Done(modifier: Modifier, onOpenDice: () -> Unit, onDismiss: () -> Unit) {
+    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedButton(onClick = onOpenDice, shape = MaterialTheme.shapes.small, modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("theme-dice")) {
+            Text(stringResource(R.string.dice_title))
+        }
+        Button(onClick = onDismiss, shape = MaterialTheme.shapes.small, modifier = Modifier.weight(1.6f).heightIn(min = 48.dp).testTag("theme-done")) {
+            Text(stringResource(R.string.board_done))
+        }
     }
 }
 
@@ -368,27 +386,35 @@ fun BoardPicture(theme: BoardTheme, modifier: Modifier = Modifier, bakePx: Int =
             // The same frame as the baked board.
             val pad = Offset(size.width, size.width) * FRAME_INSET_FRACTION
             val unit = (size.width - pad.x * 2f) / Board.SIZE
-            drawLifelikeToken(LudoColor.RED, pad + Offset(2.1f, 2.1f) * unit, unit * 0.62f, drawn)
-            drawLifelikeToken(LudoColor.GREEN, pad + Offset(11.1f, 2.1f) * unit, unit * 0.62f, drawn)
-            drawLifelikeToken(LudoColor.YELLOW, pad + Offset(11.1f, 11.1f) * unit, unit * 0.62f, drawn)
-            drawLifelikeToken(LudoColor.BLUE, pad + Offset(2.1f, 11.1f) * unit, unit * 0.62f, drawn)
+            drawLifelikeToken(LudoColor.RED, pad + yardSpot(LudoColor.RED, 0, drawn.layout.inwards) * unit, unit * 0.62f, drawn)
+            drawLifelikeToken(LudoColor.GREEN, pad + yardSpot(LudoColor.GREEN, 0, drawn.layout.inwards) * unit, unit * 0.62f, drawn)
+            drawLifelikeToken(LudoColor.YELLOW, pad + yardSpot(LudoColor.YELLOW, 0, drawn.layout.inwards) * unit, unit * 0.62f, drawn)
+            drawLifelikeToken(LudoColor.BLUE, pad + yardSpot(LudoColor.BLUE, 0, drawn.layout.inwards) * unit, unit * 0.62f, drawn)
             drawLifelikeToken(LudoColor.RED, pad + Offset(3.5f, 6.5f) * unit, unit * 0.56f, drawn)
             drawLifelikeToken(LudoColor.GREEN, pad + Offset(8.5f, 3.5f) * unit, unit * 0.56f, drawn)
         }
     }
 }
 
-/** Compact inline chip showing the active board theme swatch on Setup & Settings. */
+/** Small pictures, drawn once; two at a time, so that many of them do not hold up the game. */
+private val miniatures = java.util.concurrent.ConcurrentHashMap<String, ImageBitmap>()
+private val miniaturist = Dispatchers.Default.limitedParallelism(2)
+private const val MINIATURE_PX = 144
+
+/** The board itself, small enough for a button. */
 @Composable
-fun BoardSwatchDot(theme: BoardTheme, modifier: Modifier = Modifier) {
-    Canvas(modifier.size(28.dp)) {
-        val half = size.width / 2f
-        drawRoundRect(theme.boardRim, size = size, cornerRadius = androidx.compose.ui.geometry.CornerRadius(6.dp.toPx()))
-        val p = 3.dp.toPx()
-        val inner = (half - p).coerceAtLeast(1f)
-        drawRect(theme.colors[LudoColor.RED].fill, Offset(p, p), androidx.compose.ui.geometry.Size(inner, inner))
-        drawRect(theme.colors[LudoColor.GREEN].fill, Offset(half, p), androidx.compose.ui.geometry.Size(inner, inner))
-        drawRect(theme.colors[LudoColor.BLUE].fill, Offset(p, half), androidx.compose.ui.geometry.Size(inner, inner))
-        drawRect(theme.colors[LudoColor.YELLOW].fill, Offset(half, half), androidx.compose.ui.geometry.Size(inner, inner))
+fun BoardMiniature(theme: BoardTheme, modifier: Modifier = Modifier) {
+    val picture by produceState(miniatures[theme.id], theme.id) {
+        value = miniatures[theme.id] ?: withContext(miniaturist) {
+            miniatures.getOrPut(theme.id) { bakeBoardBitmap(theme, MINIATURE_PX).asImageBitmap() }
+        }
+    }
+    Canvas(modifier) {
+        val side = size.minDimension.toInt()
+        picture?.let { drawImage(it, dstOffset = IntOffset(((size.width - side) / 2).toInt(), ((size.height - side) / 2).toInt()), dstSize = IntSize(side, side), filterQuality = FilterQuality.High) }
     }
 }
+
+/** Compact inline chip showing the active board on Setup & Settings. */
+@Composable
+fun BoardSwatchDot(theme: BoardTheme, modifier: Modifier = Modifier) = BoardMiniature(theme, modifier.clip(RoundedCornerShape(4.dp)).background(theme.bgBase))

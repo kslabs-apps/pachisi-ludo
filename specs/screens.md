@@ -7,7 +7,7 @@ tags: [design, ui, accessibility, hindi, theme]
 
 # Screens
 
-The suite's design rules (`DESIGN.md` in KS-Suite) give the colours, spacing and type. The board has its own colours, chosen by the player: Cloth (default), Wood or one of 17 themes; every one keeps red, green, yellow and blue in the same corners.
+The suite's design rules (`DESIGN.md` in KS-Suite) give the colours, spacing and type. The board has its own colours, chosen by the player (see *Boards and dice*); every one keeps red, green, yellow and blue in the same corners.
 
 ## Setup (first screen)
 
@@ -38,6 +38,9 @@ One picture, one card, one button (owner, 2026-12-25: the page before it was clu
 - **Sound and effects** (`sound/`, `ui/Celebration.kt`): wood and marimba, made by arithmetic in `sound/Synth.kt`: four different die throws, a tap on each square that rises along a move, two notes when a token comes out, a chime on a star; each player's taps have a pitch of their own. The **sound style** (owner, 2026-12-28) sets the big moments: Lively (the default) has a snake's hiss when a token is cut (three that take turns, the first as in 1.2), a run of brass and bells with clapping when a token is home (three) and a fanfare with a clapping crowd for the win; Calm has the wood of 1.3: a knock and quick steps home, a chord, a marimba. The speaker button in the top bar turns sound on and off, the same setting as in Settings. Sound plays as game sound: the media volume sets it, and the phone on silent or vibrate plays none. The events come from the step the rules made (`GameEvents` in `:shared`), so the rules are untouched; the effects run beside the game and never delay a turn.
 
 - **Board and theme:** the button in the top bar (also on the first screen and in Settings) opens the chooser with a live preview; it can be changed in the middle of a game. The screen behind it takes over the new board when the chooser closes (`LD-010`). With a TV remote or keyboard, left and right change the board while its row has the focus; up and down go on to the background and the small pictures (`LD-006`). Upright all small pictures are in sight at once; where there is no room they stand in one row that goes on to the side (`LD-008`).
+- **Boards and dice** (owner, 2026-12-28): the boards were too much alike, so a board now has a *structure* (`BoardLayout`): the homes, the path, the middle and the outline are its own; the squares stay where the rules need them. **Classic**, the Ludo everybody knows, is the default. With a structure of their own: Old Pachisi (a cloth cross with cushions), Garden stones, Metro map, Chakra (round), Four forts, Night sky, Notebook and Holi. The 19 older ones, Diwali among them, share the framed structure and stay. A board chosen before stays chosen; who never chose gets Classic. The small pictures in the chooser are the boards themselves.
+- **The die** has a look and a colour (`ui/DiceStyle.kt`), chosen in Settings or from the board chooser, also in the middle of a game. Flat: Classic (the default, always white with black dots), Colour, Numbers, Hindi numbers, Flower, Outline. 3D: Solid, Glass, Neon. The colour is the board's, the player's whose turn it is, or one of eleven. A gold light behind the die says that it can be thrown. The roll is the same for every look.
+- On a low screen on its side both choosers stand in two halves, the small pictures first: the board or die on the left, what to choose on the right.
 - **Whose turn:** the home of the player whose turn it is glows softly for 6 seconds and then stays lit without moving; the die lies on that player's pad with an arrow.
 
 ## Result
@@ -50,7 +53,7 @@ Groups under headings, every choice in sight and one tap away (owner, 2026-12-28
 
 ## Artwork
 
-Drawn in `ui/Drawing.kt`, `ui/Board.kt`, `ui/BoardArtwork.kt` (the board, baked once into one picture), `ui/TokenArtwork.kt` and `ui/DieArtwork.kt`. The die is a real cube turned in space with our own arithmetic; a 3D engine was looked at and left out, because it is larger than the whole app. 19 boards and 3 backgrounds are entries in `ui/BoardThemes.kt`. Safe squares carry an eight-pointed star made of two squares, yards a stitched border. Tokens share a square side by side and never cover each other (`AppUnitTest`). The launcher icon is the cross of the board with the star; a DEV build has stripes behind it.
+Drawn in `ui/Drawing.kt`, `ui/Board.kt`, `ui/BoardArtwork.kt` (the board, baked once into one picture), `ui/TokenArtwork.kt` and `ui/DieArtwork.kt`. The 3D dice are a real cube turned in space with our own arithmetic; a 3D engine was looked at and left out, because it is larger than the whole app. 28 boards and 3 backgrounds are entries in `ui/BoardThemes.kt`; the boards with a structure of their own are drawn in `ui/ShapedBoards.kt`. Safe squares carry an eight-pointed star made of two squares, yards a stitched border. Tokens share a square side by side and never cover each other (`AppUnitTest`). The launcher icon is the cross of the board with the star; a DEV build has stripes behind it.
 
 ## Accessibility
 
