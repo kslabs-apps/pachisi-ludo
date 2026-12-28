@@ -85,6 +85,22 @@ class GameControllerTest {
         throw AssertionError("the game never ended")
     }
 
+    // issue: LD-012
+    @Test fun `saved names count at once, for the game on the table and before any game`() {
+        val first = mapOf(LudoColor.RED to "Amit")
+        open().saveNames(first)
+        assertEquals("kept before the first game", first, open().setup.names)
+
+        val game = open()
+        game.start(Setup(Rules(Mode.TWO), computers = emptySet(), names = first))
+        val second = mapOf(LudoColor.RED to "Asha", LudoColor.YELLOW to "Ravi")
+        game.saveNames(second)
+        assertEquals(second, game.names(checkNotNull(game.game)))
+        val later = open()
+        assertEquals(second, later.names(checkNotNull(later.game)))
+        assertEquals(second, later.setup.names)
+    }
+
     @Test fun `damaged names are cleaned or ignored`() {
         open().start(Setup(computers = emptySet()))
         prefs.values["names"] = setOf("RED=  Maximiliana\n", "GREEN=‮", "PINK=Eve", "", "YELLOW")

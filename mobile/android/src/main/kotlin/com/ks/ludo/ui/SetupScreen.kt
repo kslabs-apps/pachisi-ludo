@@ -33,6 +33,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.KeyboardActionHandler
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.rememberTextFieldState
@@ -73,9 +74,11 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInputModeManager
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsPropertyReceiver
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -83,6 +86,7 @@ import androidx.compose.ui.semantics.collapse
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.expand
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -141,19 +145,37 @@ fun SetupScreen(
     val keyboard = WindowInsets.ime
     val density = LocalDensity.current
     val typing by remember(keyboard, density) { derivedStateOf { keyboard.getBottom(density) > 0 } }
+    var editNames by rememberSaveable { mutableStateOf(false) }
+    var namesSaved by rememberSaveable { mutableStateOf(false) }
+    val saveNames = {
+        game.saveNames(chosen().names)
+        editNames = false
+        namesSaved = true
+    }
     val start = {
         game.start(chosen())
         onPlay()
     }
 
+    // Nothing typed is ever dropped, saved with the button or not (LD-012).
+    val resume = {
+        game.saveNames(chosen().names)
+        onPlay()
+    }
     val toSettings = {
+        game.saveNames(chosen().names)
         game.setup = chosen()
         onSettings()
     }
 
-    var editNames by rememberSaveable { mutableStateOf(false) }
+    val people = rules.mode.seats - setup.computers
+    val editing = editNames && people.isNotEmpty()
     var showRules by rememberSaveable { mutableStateOf(false) }
     val largeText = density.fontScale >= 1.3f
+    val window = LocalWindowInfo.current
+    val roomToType by remember(keyboard, density, window) {
+        derivedStateOf { with(density) { (window.containerSize.height - keyboard.getBottom(density)).toDp() } >= ROOM_TO_SAVE }
+    }
     val table = boardTheme.resolvedBackground
     val onTable = if (table.base.luminance() < 0.4f) Color.White else TABLE_INK
 
@@ -172,8 +194,14 @@ fun SetupScreen(
     val who = @Composable {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.setup_mode), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f).semantics { heading() })
-            if ((rules.mode.seats - setup.computers).isNotEmpty()) {
-                TextButton(onClick = { editNames = !editNames }, modifier = Modifier.testTag("names").semantics { expandedState(editNames) { editNames = it } }) {
+            if (people.isNotEmpty()) {
+                val open = { on: Boolean ->
+                    if (on) {
+                        editNames = true
+                        namesSaved = false
+                    } else saveNames()
+                }
+                TextButton(onClick = { open(!editNames) }, modifier = Modifier.testTag("names").semantics { expandedState(editNames, open) }) {
                     Text(stringResource(R.string.setup_names_edit))
                 }
             } else {
@@ -191,10 +219,16 @@ fun SetupScreen(
             }
         }
         // The fields are made only when someone asks for them.
-        val people = rules.mode.seats - setup.computers
-        if (editNames && people.isNotEmpty()) {
+        if (editing) {
             Hint(stringResource(R.string.setup_names_hint))
-            for (color in people) key(color) { NameField(color, names.getValue(color), last = color == people.last()) }
+            for (color in people) key(color) { NameField(color, names.getValue(color), last = color == people.last(), onDone = saveNames) }
+        } else if (namesSaved) {
+            Text(
+                stringResource(R.string.setup_names_saved),
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.testTag("names-saved").semantics { liveRegion = LiveRegionMode.Polite },
+            )
         } else {
             Text(stringResource(R.string.setup_seats_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
@@ -226,7 +260,7 @@ fun SetupScreen(
     // With a remote or a keyboard one press starts the game.
     val mainButton = remember { FocusRequester() }
     val inputMode = LocalInputModeManager.current.inputMode
-    LaunchedEffect(inputMode) {
+    LaunchedEffect(inputMode, namesSaved) {
         if (inputMode != InputMode.Keyboard) return@LaunchedEffect
         withFrameNanos { }
         runCatching { mainButton.requestFocus() }
@@ -241,7 +275,7 @@ fun SetupScreen(
         } else {
             InProgress(going, game.names(going))
             val again = @Composable { modifier: Modifier ->
-                Button(onPlay, modifier.focusRequester(mainButton).heightIn(min = 56.dp).testTag("resume"), shape = shape) { Text(stringResource(R.string.setup_resume_action), textAlign = TextAlign.Center) }
+                Button(resume, modifier.focusRequester(mainButton).heightIn(min = 56.dp).testTag("resume"), shape = shape) { Text(stringResource(R.string.setup_resume_action), textAlign = TextAlign.Center) }
             }
             val new = @Composable { modifier: Modifier ->
                 OutlinedButton({ confirm = true }, modifier.heightIn(min = 56.dp).testTag("start"), shape = shape) { Text(stringResource(R.string.over_setup), textAlign = TextAlign.Center) }
@@ -266,7 +300,14 @@ fun SetupScreen(
                 who()
                 how()
             }
-            if (!typing) {
+            // Whoever edits names saves them first; the button stays above the keyboard where there is room for it.
+            if (editing && (!typing || roomToType)) {
+                Button(
+                    saveNames,
+                    Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 12.dp).fillMaxWidth().heightIn(min = 56.dp).testTag("names-save"),
+                    shape = MaterialTheme.shapes.medium,
+                ) { Text(stringResource(R.string.setup_names_save), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center) }
+            } else if (!editing && !typing) {
                 Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { play() }
             }
         }
@@ -326,6 +367,9 @@ private const val SHEET_SHARE = 0.72f
 
 /** With the names or the rules open the choices scroll anyway, and the board keeps enough room for its picture. */
 private const val OPEN_SHEET_SHARE = 0.62f
+
+/** With less than this above the keyboard, the field gets it all; the keyboard's own Done saves too. */
+private val ROOM_TO_SAVE = 280.dp
 
 /** Writing on a light table. */
 private val TABLE_INK = Color(0xFF1F1B16)
@@ -457,7 +501,7 @@ private val NameInput = InputTransformation {
 
 /** A person's own name, if they want one; left empty, the colour stays the name. */
 @Composable
-private fun NameField(color: LudoColor, state: TextFieldState, last: Boolean) {
+private fun NameField(color: LudoColor, state: TextFieldState, last: Boolean, onDone: () -> Unit) {
     val label = stringResource(R.string.setup_names_field, colorName(color))
     OutlinedTextField(
         state = state,
@@ -472,6 +516,7 @@ private fun NameField(color: LudoColor, state: TextFieldState, last: Boolean) {
             autoCorrectEnabled = false,
             imeAction = if (last) ImeAction.Done else ImeAction.Next,
         ),
+        onKeyboardAction = if (last) KeyboardActionHandler { onDone() } else null,
         shape = MaterialTheme.shapes.small,
     )
 }

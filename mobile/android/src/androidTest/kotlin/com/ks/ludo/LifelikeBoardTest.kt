@@ -250,6 +250,8 @@ class LifelikeBoardTest {
             }
             picture("$look-6-setup-open")
             assertTrue("the board left the first screen", shown("setup-board"))
+            assertTrue("the save button is not in sight", wholeInSight("names-save"))
+            compose.onNodeWithTag("names-save").performClick()
             assertTrue("the start button left the first screen", wholeInSight("start"))
         }
         compose.onNodeWithTag("settings").performClick()

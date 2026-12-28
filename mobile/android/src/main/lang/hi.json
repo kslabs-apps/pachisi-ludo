@@ -11,6 +11,8 @@
   "setup.seats.hint": "रंग पर टैप करके खिलाड़ी या कंप्यूटर चुनें।",
   "setup.names.hint": "अपने नाम रखना चाहें, तो यहां लिखें। हर नाम में 8 अक्षर तक। खाली भी छोड़ सकते हैं।",
   "setup.names.edit": "नाम बदलें",
+  "setup.names.save": "नाम सेव करें",
+  "setup.names.saved": "नाम सेव हो गए",
   "setup.names.field": "{color} का नाम",
   "player.spoken": "{name}, {color}",
   "seat.person": "खिलाड़ी",

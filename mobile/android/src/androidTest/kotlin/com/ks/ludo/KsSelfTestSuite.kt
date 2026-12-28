@@ -24,6 +24,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.core.os.LocaleListCompat
@@ -48,6 +49,7 @@ import com.ks.utility.selftest.SelfTestResult
 import com.ks.utility.theme.ThemeMode
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -344,7 +346,6 @@ class KsSelfTestSuite {
         compose.onNodeWithTag("name-BLUE").performImeAction()
         // The fields follow the seats, so Yellow's is the last and closes the keyboard.
         waitFor("the last name") { compose.onNodeWithTag("name-YELLOW").fetchSemanticsNode().config.getOrNull(SemanticsProperties.Focused) == true }
-        compose.onNodeWithTag("name-YELLOW").performImeAction()
         // The computer takes Blue's seat and gives it back: the name waited.
         tap("seat-BLUE")
         waitFor("no field for the computer") { !shown("name-BLUE") }
@@ -352,6 +353,10 @@ class KsSelfTestSuite {
         waitFor("the field again") { shown("name-BLUE") }
         assertEquals("Ravi", field("BLUE"))
         tap("seat-BLUE")
+        // Start waits until the names are saved, and the screen says that they are.
+        assertFalse("start beside unsaved names", shown("start"))
+        tap("names-save")
+        waitFor("names saved") { shown("names-saved") && !shown("name-RED") }
         tap("start")
         waitFor("the board") { shown("board") }
 
@@ -368,6 +373,19 @@ class KsSelfTestSuite {
         assertText("Alexandr")
         tap("names")
         assertEquals(listOf("Alexandr", "प्रिया", ""), listOf("RED", "GREEN", "YELLOW").map(::field))
+        // New names count for the game that goes on, also after the app was closed (LD-012); Done saves as well.
+        type("YELLOW", "Asha")
+        compose.onNodeWithTag("name-YELLOW").performImeAction()
+        waitFor("names saved") { shown("names-saved") }
+        launch(keep = true)
+        tap("resume")
+        waitFor("the board") { shown("board") }
+        assertPad("YELLOW", "Asha", "Asha, Yellow")
+        launch(keep = true)
+        tap("names")
+        compose.onNodeWithTag("name-YELLOW").performTextClearance()
+        tap("names-save")
+        waitFor("names saved") { shown("names-saved") }
         tap("resume")
         waitFor("the board") { shown("board") }
         inPlay()
@@ -638,6 +656,8 @@ class KsSelfTestSuite {
         tap("names")
         if (shown("rules")) tap("rules")
         audit(where + "setup, all open", check)
+        tap("names-save")
+        audit(where + "setup, names saved", check)
         tap("resume")
         waitFor("the choice") { shown("token-0") }
         audit(where + "game", check)
