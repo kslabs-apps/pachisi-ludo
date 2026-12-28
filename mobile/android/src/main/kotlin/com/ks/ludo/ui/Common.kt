@@ -2,6 +2,7 @@ package com.ks.ludo.ui
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,9 +24,16 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -82,6 +90,30 @@ fun Choice(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modif
                 Text(text, style = style, textAlign = TextAlign.Center)
             }
         }
+    }
+}
+
+/** What scrolls fades out at an edge behind which there is more; stands before the scroll itself. */
+fun Modifier.fadingEdges(scroll: ScrollState, sideways: Boolean = false): Modifier =
+    graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
+        drawContent()
+        val edge = (if (sideways) 16.dp else 28.dp).toPx()
+        val long = if (sideways) size.width else size.height
+        fun fade(from: Float, to: Float) {
+            val colors = listOf(Color.Transparent, Color.Black)
+            val brush = if (sideways) Brush.horizontalGradient(colors, from, to) else Brush.verticalGradient(colors, from, to)
+            val at = minOf(from, to)
+            drawRect(brush, if (sideways) Offset(at, 0f) else Offset(0f, at), if (sideways) Size(edge, size.height) else Size(size.width, edge), blendMode = BlendMode.DstIn)
+        }
+        if (scroll.canScrollBackward) fade(0f, edge)
+        if (scroll.canScrollForward) fade(long, long - edge)
+    }
+
+/** The frame around what belongs together in Settings. */
+@Composable
+fun SettingsCard(content: @Composable () -> Unit) {
+    Surface(shape = MaterialTheme.shapes.medium, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) { content() }
     }
 }
 

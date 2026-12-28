@@ -116,7 +116,7 @@ fun ThemeChooserDialog(
             val underGrid = room - (SWATCH + SWATCH_GAP) * rows
             val oneRow = if (wide) low else underGrid < SMALLEST_PREVIEW
             val preview = minOf(inner * 0.86f, 340.dp, maxOf(if (oneRow) room - SWATCH else underGrid, 120.dp))
-            val lowPreview = minOf(maxHeight - 40.dp, 260.dp)
+            val lowPreview = minOf(maxHeight - 24.dp, 260.dp)
             Surface(
                 modifier = Modifier
                     .widthIn(min = 280.dp, max = if (wide) 980.dp else 560.dp)
@@ -128,8 +128,8 @@ fun ThemeChooserDialog(
             ) {
                 if (wide) {
                     Row(
-                        Modifier.padding(20.dp),
-                        horizontalArrangement = Arrangement.spacedBy(24.dp),
+                        Modifier.padding(if (low) 12.dp else 20.dp),
+                        horizontalArrangement = Arrangement.spacedBy(if (low) 16.dp else 24.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         BoardThemePreview(
@@ -138,19 +138,21 @@ fun ThemeChooserDialog(
                             modifier = if (low) Modifier.size(lowPreview) else Modifier.weight(1f).aspectRatio(1f).heightIn(max = 460.dp),
                         )
                         Column(Modifier.weight(1.1f)) {
+                            val scroll = rememberScrollState()
                             Column(
-                                Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
-                                verticalArrangement = Arrangement.spacedBy(12.dp),
+                                Modifier.weight(1f, fill = false).fadingEdges(scroll).verticalScroll(scroll),
+                                verticalArrangement = Arrangement.spacedBy(if (low) 8.dp else 12.dp),
                             ) {
                                 ChooserControls(selectedBoard, index, bgMode, preference, showTitle = !low, oneRow = oneRow, picturesFirst = low)
                             }
-                            Done(Modifier.padding(top = 12.dp), onOpenDice, onDismiss)
+                            Done(Modifier.padding(top = if (low) 8.dp else 12.dp), onOpenDice, onDismiss)
                         }
                     }
                 } else {
                     Column(Modifier.padding(horizontal = 16.dp)) {
+                        val scroll = rememberScrollState()
                         Column(
-                            Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(vertical = 16.dp),
+                            Modifier.weight(1f, fill = false).fadingEdges(scroll).verticalScroll(scroll).padding(vertical = 16.dp),
                             verticalArrangement = Arrangement.spacedBy(12.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
@@ -260,9 +262,11 @@ private fun ChooserControls(
 
     // Background selector: Matches the board / Cloth / Wood.
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(stringResource(R.string.board_bg_title), style = MaterialTheme.typography.titleSmall, color = scheme.onSurfaceVariant)
+        // On a low screen the three choices need the room of their title.
+        val title = stringResource(R.string.board_bg_title)
+        if (!picturesFirst) Text(title, style = MaterialTheme.typography.titleSmall, color = scheme.onSurfaceVariant)
         FlowRow(
-            Modifier.fillMaxWidth(),
+            Modifier.fillMaxWidth().then(if (picturesFirst) Modifier.semantics { contentDescription = title } else Modifier),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -313,11 +317,11 @@ private fun BoardPictures(selectedBoard: BoardTheme, preference: BoardThemePrefe
     if (oneRow) {
         val along = rememberScrollState()
         val step = with(LocalDensity.current) { (SWATCH + SWATCH_GAP).toPx() }
-        // The chosen board stays in sight, with a neighbour on each side.
+        // The chosen board stays in sight, with a neighbour on each side; the row stops where a picture begins.
         LaunchedEffect(index, along.maxValue) {
-            if (along.maxValue != Int.MAX_VALUE) along.animateScrollTo(((index - 1.5f) * step).toInt().coerceIn(0, along.maxValue))
+            if (along.maxValue != Int.MAX_VALUE) along.animateScrollTo(((index - 1) * step).toInt().coerceIn(0, along.maxValue))
         }
-        Row(Modifier.fillMaxWidth().horizontalScroll(along), horizontalArrangement = gap) { swatches() }
+        Row(Modifier.fillMaxWidth().fadingEdges(along, sideways = true).horizontalScroll(along), horizontalArrangement = gap) { swatches() }
     } else {
         FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = gap, verticalArrangement = gap) { swatches() }
     }

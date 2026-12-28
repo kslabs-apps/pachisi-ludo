@@ -9,6 +9,8 @@ import android.os.SystemClock
 import android.util.Log
 import android.view.KeyEvent
 import android.widget.Button
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -44,7 +46,6 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
-import org.junit.Assert.assertFalse
 
 /** The lifelike board on a device (DEV build only): a tap in the middle of an animation, and pictures of every board. */
 @RunWith(AndroidJUnit4::class)
@@ -139,7 +140,14 @@ class LifelikeBoardTest {
         compose.onNodeWithTag("theme-dice").performClick()
         waitFor("the dice") { shown("dice-chooser") && !shown("theme-chooser") }
         assertTrue("the first dice are in sight", wholeInSight("dice-classic"))
-        assertFalse("the classic die has no colour to choose", shown("dice-color-pink"))
+        // The classic die has no colour to choose; the dots stay where they are, and nothing moves when another is chosen.
+        fun top(tag: String) = compose.onNodeWithTag(tag).fetchSemanticsNode().positionInWindow.y
+        compose.onNodeWithTag("dice-color-pink").performScrollTo().assertIsNotEnabled()
+        val before = top("dice-color-pink") to top("dice-done")
+        instrumentation.runOnMainSync { app.dice.choose(DiceLook.SOLID) }
+        compose.onNodeWithTag("dice-color-pink").assertIsEnabled()
+        assertEquals("the page jumped", before, top("dice-color-pink") to top("dice-done"))
+        instrumentation.runOnMainSync { app.dice.choose(DiceLook.CLASSIC) }
         for (look in DiceLook.entries.reversed()) {
             compose.onNodeWithTag("dice-${look.id}").performScrollTo().performClick()
             assertEquals(look, app.dice.look)
@@ -249,6 +257,7 @@ class LifelikeBoardTest {
         val four = Ludo.newGame(Rules(Mode.FOUR), setOf(LudoColor.GREEN, LudoColor.BLUE)).let { new ->
             new.copy(players = new.players.map { it.copy(tokens = listOf(3, 20, -1, 53)) })
         }
+        instrumentation.runOnMainSync { app.boardTheme.setBoard(BoardThemes.all.first()) }
         open(four)
         waitFor("the die") { shown("roll") }
         val dark = app.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
@@ -263,6 +272,12 @@ class LifelikeBoardTest {
         waitFor("the chooser") { shown("theme-chooser") }
         picture("$look-2-chooser")
         assertBoardsInSight()
+        val config = app.resources.configuration
+        if (config.fontScale < 1.3f && config.screenWidthDp > config.screenHeightDp) assertTrue("the backgrounds are cut off", wholeInSight("bg-wood"))
+        compose.onNodeWithTag("theme-dice").performClick()
+        waitFor("the dice") { shown("dice-chooser") }
+        picture("$look-2-dice")
+        if (config.fontScale < 1.3f && config.screenHeightDp >= 800) assertTrue("colours are hidden", wholeInSight("dice-color-maroon"))
         scenario?.close()
         open(state(listOf(56, 57, 57, 57), listOf(0, 10, -1, -1)), 1)
         click("roll")
@@ -415,7 +430,7 @@ class LifelikeBoardTest {
         val game = Ludo.newGame(Rules(Mode.FOUR), emptySet()).let { new ->
             val given = mapOf(
                 LudoColor.RED to listOf(3, 20, -1, 53), LudoColor.GREEN to listOf(57, 30, 9, -1),
-                LudoColor.YELLOW to listOf(-1, -1, 14, 40), LudoColor.BLUE to listOf(57, 57, 2, -1),
+                LudoColor.YELLOW to listOf(-1, -1, 14, 40), LudoColor.BLUE to listOf(57, 57, 57, 2),
             )
             new.copy(players = new.players.map { it.copy(tokens = given.getValue(it.color)) }, places = emptyList(), phase = Phase.MOVE, die = 2)
         }

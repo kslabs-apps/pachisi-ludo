@@ -86,7 +86,7 @@ internal fun spots(players: List<Player>, inwards: Float = 0f): Map<Pair<LudoCol
         .filter { (color, token, position) ->
             when (position) {
                 Position.YARD -> result[color to token] = Spot(yardSpot(color, token, inwards), 1.3f)
-                Position.HOME -> result[color to token] = Spot(homeSpot(color, token), 0.56f)
+                Position.HOME -> result[color to token] = Spot(homeSpot(color, token), HOME_SCALE)
                 else -> return@filter true
             }
             false
@@ -117,10 +117,13 @@ internal fun yardSpot(color: LudoColor, token: Int, inwards: Float = 0f): Offset
 /** One step from a home towards the middle of the board, along both sides. */
 private fun towardsMiddle(yard: Offset) = Offset(if (yard.x < 7f) 1f else -1f, if (yard.y < 7f) 1f else -1f)
 
-/** In the colour's own triangle: three tokens along its base, the fourth towards the middle. */
+/** A finished token's size: four of them stand side by side. */
+private const val HOME_SCALE = 0.5f
+
+/** In the colour's own part of the middle, all four along its outer edge: what a board draws in the very middle stays free. */
 private fun homeSpot(color: LudoColor, token: Int): Offset {
-    val out = if (token < 3) 1.16f else 0.58f
-    val along = if (token < 3) (token - 1) * 0.58f else 0f
+    val out = 1.22f
+    val along = (token - 1.5f) * 0.5f
     return Offset(7.5f, 7.5f) + when (color) {
         LudoColor.RED -> Offset(-out, along)
         LudoColor.GREEN -> Offset(along, -out)

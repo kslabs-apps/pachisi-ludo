@@ -1,5 +1,6 @@
 # 2026-12-28
 
+* **Neon's review of boards, dice and settings**: colours as dots that stay in place for the classic die, choosers that fade where they go on and fit a low screen, big safe stations on Metro, four finished tokens side by side at the outer edge of the middle, *Updates* in a frame ([Screens](screens.md)); `theDieCanBeChosen`, `everyScreenAtThisSize`.
 * **The win and a token home (owner)**: a 3D cup drawn with our own arithmetic, fireworks and tumbling confetti; rings and a fountain of stars for a token home ([Screens](screens.md)).
 * **Sounds and settings (owner)**: the hiss of 1.2 is back, livelier sounds for a token home and the win, a sound style; the settings in groups, two columns on a wide screen ([Screens](screens.md)).
 * **Boards and dice (owner)**: Classic as the default board and die, eight more boards with a structure of their own, nine dice in thirteen colours ([Screens](screens.md)); `BoardThemesTest`, `DiceStyleTest`.

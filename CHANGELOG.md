@@ -8,6 +8,7 @@
 - **Clearer settings:** everything in groups, one tap instead of drop-down lists, two columns on a tablet.
 - **Nine new boards, each built differently:** Classic (now the default), Old Pachisi, Garden stones, Metro map, Chakra, Four forts, Night sky, Notebook and Holi. The 19 boards from before are all still there.
 - **Choose your die:** the classic white one, five more flat ones (also with Hindi numbers) and three in 3D, in 13 colours.
+- **Easier to read:** the safe stations on the Metro map are big, with a star, and finished tokens stand side by side without covering the picture in the middle.
 - **Names that stay:** a Save button under the names, and "Names saved" when it is done. New names now also count for the game you continue; before, they were lost there.
 - **One touch, one roll:** two very quick touches on the die no longer also roll for the next player.
 

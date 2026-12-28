@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.TextAutoSize
@@ -33,19 +34,25 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
-import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
@@ -58,8 +65,8 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.ks.ludo.R
 import com.ks.ludo.engine.LudoColor
-import kotlinx.coroutines.launch
 import kotlin.random.Random
+import kotlinx.coroutines.launch
 
 /** Choose the die: its look, then its colour. What is chosen counts at once, also in the middle of a game. */
 @Composable
@@ -72,7 +79,7 @@ fun DiceChooserDialog(board: BoardThemePreference, onDismiss: () -> Unit) {
         ) {
             val wide = maxWidth >= 480.dp && maxWidth > maxHeight
             val low = maxHeight < 480.dp
-            val previewSide = if (maxHeight < 700.dp) 104.dp else 156.dp
+            val previewSide = if (maxHeight < 700.dp) 104.dp else 136.dp
             Surface(
                 modifier = Modifier.widthIn(min = 280.dp, max = if (wide) 940.dp else 560.dp).heightIn(max = maxHeight).testTag("dice-chooser"),
                 shape = MaterialTheme.shapes.extraLarge,
@@ -80,14 +87,15 @@ fun DiceChooserDialog(board: BoardThemePreference, onDismiss: () -> Unit) {
                 border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outlineVariant),
             ) {
                 if (wide) {
-                    Row(Modifier.padding(20.dp), horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.padding(if (low) 12.dp else 20.dp), horizontalArrangement = Arrangement.spacedBy(if (low) 16.dp else 24.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.width(if (low) 168.dp else 260.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             Title()
                             Preview(dice, board, if (low) 120.dp else 220.dp)
                         }
                         Column(Modifier.weight(1f)) {
-                            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) { Looks(dice, board) }
-                            Done(Modifier.padding(top = 12.dp), onDismiss)
+                            val scroll = rememberScrollState()
+                            Column(Modifier.weight(1f, fill = false).fadingEdges(scroll).verticalScroll(scroll)) { Looks(dice, board, low) }
+                            Done(Modifier.padding(top = if (low) 8.dp else 12.dp), onDismiss)
                         }
                     }
                 } else {
@@ -97,7 +105,8 @@ fun DiceChooserDialog(board: BoardThemePreference, onDismiss: () -> Unit) {
                             Title()
                             Preview(dice, board, previewSide)
                         }
-                        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) { Looks(dice, board) }
+                        val scroll = rememberScrollState()
+                        Column(Modifier.weight(1f, fill = false).fadingEdges(scroll).verticalScroll(scroll).padding(bottom = 12.dp)) { Looks(dice, board, low) }
                         HorizontalDivider()
                         Done(Modifier.padding(vertical = 10.dp), onDismiss)
                     }
@@ -142,28 +151,49 @@ private fun Preview(dice: DicePreference, board: BoardThemePreference, side: Dp)
 }
 
 @Composable
-private fun Looks(dice: DicePreference, board: BoardThemePreference) {
+private fun Looks(dice: DicePreference, board: BoardThemePreference, low: Boolean) {
     val large = LocalDensity.current.fontScale >= 1.3f
     BoxWithConstraints {
-        val columns = (maxWidth / if (large) 150.dp else 104.dp).toInt().coerceIn(2, 6).let { if (it == 4 || it == 5) 3 else it }
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        val columns = (maxWidth / if (large) 150.dp else 96.dp).toInt().coerceIn(2, 6).let { if (it == 4 || it == 5) 3 else it }
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             for (flat in listOf(true, false)) {
                 Part(if (flat) R.string.dice_flat_title else R.string.dice_solid_title)
                 Grid(DiceLook.entries.filter { it.flat == flat }, columns, Modifier.selectableGroup()) { look, modifier ->
-                    Look(look, look == dice.look, dice.color.on(board.current, LudoColor.RED), modifier) { dice.choose(look) }
+                    Look(look, look == dice.look, dice.color.on(board.current, LudoColor.RED), low, modifier) { dice.choose(look) }
                 }
             }
             Part(R.string.dice_color_title)
-            if (dice.look.coloured) {
-                Grid(DiceColor.entries, if (columns == 2) 1 else columns.coerceAtMost(3), Modifier.selectableGroup()) { color, modifier ->
-                    Dye(color, color == dice.color, board.current, modifier) { dice.choose(color) }
+            // Both lines keep their place, so that nothing moves when the classic die is chosen or left.
+            Box {
+                for (hint in listOf(false, true)) {
+                    val shown = hint != dice.look.coloured
+                    Text(
+                        stringResource(if (hint) R.string.dice_classic_hint else dice.color.nameRes),
+                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface,
+                        modifier = if (shown) Modifier else Modifier.alpha(0f).clearAndSetSemantics { },
+                    )
                 }
-            } else {
-                Text(stringResource(R.string.dice_classic_hint), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+            Dyes(dice, board.current)
         }
     }
 }
+
+/** Every colour as a dot, in as few whole rows as fit; pale and still while the classic die is chosen. */
+@Composable
+private fun Dyes(dice: DicePreference, board: BoardTheme) = BoxWithConstraints(Modifier.fillMaxWidth()) {
+    val all = DiceColor.entries
+    val rows = (1..all.size).first { DOT * ((all.size + it - 1) / it) <= maxWidth || it == all.size }
+    val coloured = dice.look.coloured
+    Column(Modifier.selectableGroup().alpha(if (coloured) 1f else 0.38f)) {
+        for (row in all.chunked((all.size + rows - 1) / rows)) Row {
+            for (color in row) Dye(color, coloured && color == dice.color, coloured, board) { dice.choose(color) }
+        }
+    }
+}
+
+/** A dot with the room of a finger around it. */
+private val DOT = 48.dp
 
 @Composable
 private fun Part(title: Int) = Text(
@@ -188,28 +218,38 @@ private fun Card(chosen: Boolean, tag: String, modifier: Modifier, onClick: () -
 }
 
 @Composable
-private fun Look(look: DiceLook, chosen: Boolean, color: Color, modifier: Modifier, onClick: () -> Unit) = Card(chosen, "dice-${look.id}", modifier, onClick) {
-    Column(Modifier.padding(horizontal = 4.dp, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Canvas(Modifier.size(60.dp)) { drawGameDie(look, color, 5) }
+private fun Look(look: DiceLook, chosen: Boolean, color: Color, low: Boolean, modifier: Modifier, onClick: () -> Unit) = Card(chosen, "dice-${look.id}", modifier, onClick) {
+    Column(Modifier.padding(horizontal = 4.dp, vertical = if (low) 4.dp else 6.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(if (low) 0.dp else 2.dp)) {
+        Canvas(Modifier.size(if (low) 44.dp else 56.dp)) { drawGameDie(look, color, 5) }
         OneLine(stringResource(look.nameRes))
     }
 }
 
 @Composable
-private fun Dye(color: DiceColor, chosen: Boolean, board: BoardTheme, modifier: Modifier, onClick: () -> Unit) = Card(chosen, "dice-color-${color.id}", modifier, onClick) {
-    Row(Modifier.heightIn(min = 48.dp).padding(horizontal = 10.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        val edge = MaterialTheme.colorScheme.outline
-        Canvas(Modifier.size(24.dp).clip(CircleShape)) {
+private fun Dye(color: DiceColor, chosen: Boolean, enabled: Boolean, board: BoardTheme, onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val name = stringResource(color.nameRes)
+    var focused by remember { mutableStateOf(false) }
+    Box(
+        Modifier.size(DOT).clip(CircleShape).onFocusChanged { focused = it.isFocused }
+            .selectable(chosen, enabled = enabled, role = Role.RadioButton, onClick = onClick)
+            .semantics { contentDescription = name }.testTag("dice-color-${color.id}"),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (color == DiceColor.BOARD) BoardMiniature(board, Modifier.size(32.dp).clip(CircleShape))
+        Canvas(Modifier.size(44.dp)) {
+            val dot = 16.dp.toPx()
             if (color == DiceColor.PLAYER) {
-                for (player in LudoColor.entries) drawArc(board.colors[player].fill, 180f + 90f * player.ordinal, 90f, useCenter = true)
-            } else {
-                val fill = color.on(board, LudoColor.RED)
-                drawCircle(fill)
-                if (fill.luminance() > 0.8f || fill.luminance() < 0.03f) drawCircle(edge, size.minDimension / 2 - 0.5.dp.toPx(), style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
+                for (player in LudoColor.entries) {
+                    drawArc(board.colors[player].fill, 180f + 90f * player.ordinal, 90f, useCenter = true, topLeft = center - Offset(dot, dot), size = Size(dot * 2, dot * 2))
+                }
+            } else if (color != DiceColor.BOARD) {
+                drawCircle(color.on(board, LudoColor.RED), dot)
             }
+            // A thin edge, so that white and black are seen on a page of the same colour.
+            drawCircle(scheme.outline, dot, style = Stroke(1.dp.toPx()))
+            if (chosen || focused) drawCircle(if (focused) scheme.tertiary else scheme.primary, 20.5.dp.toPx(), style = Stroke(3.dp.toPx()))
         }
-        // Two words may take two lines.
-        Text(stringResource(color.nameRes), style = MaterialTheme.typography.bodyMedium)
     }
 }
 

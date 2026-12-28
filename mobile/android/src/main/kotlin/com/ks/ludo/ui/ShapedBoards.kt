@@ -292,24 +292,20 @@ private class Cutter(private val c: Canvas, theme: BoardTheme) {
             pen.strokeCap = Paint.Cap.ROUND
         }
         for (s in SQUARES) when {
-            s.star -> {
-                box(s.x + 0.08f, s.y + 0.08f, 0.84f, 0.84f, 0.24f, cell)
-                frame(s.x + 0.08f, s.y + 0.08f, 0.84f, 0.84f, 0.24f, ink, 0.13f)
-                disc(s.cx, s.cy, 0.17f, ink)
-            }
-            s.start -> {
-                disc(s.cx, s.cy, 0.48f, cell)
-                disc(s.cx, s.cy, 0.42f, dye(s.color!!))
-                disc(s.cx, s.cy, 0.16f, cell)
+            // The big stations are the safe ones: full, with a star.
+            s.star || s.start -> {
+                disc(s.cx, s.cy, 0.5f, s.color?.let(::dye) ?: ink)
+                ring(s.cx, s.cy, 0.42f, cell, 0.05f)
+                paint(star(s.cx, s.cy + 0.02f, 0.3f, 5, 0.45f), cell)
             }
             else -> {
                 disc(s.cx, s.cy, 0.29f, cell)
                 ring(s.cx, s.cy, 0.29f, s.color?.let(::dye) ?: ink, 0.11f)
             }
         }
-        disc(7.5f, 7.5f, 1.42f, ink)
-        disc(7.5f, 7.5f, 1.22f, cell)
-        quarters(1.12f)
+        disc(7.5f, 7.5f, 1.5f, ink)
+        disc(7.5f, 7.5f, 1.44f, cell)
+        quarters(1.4f)
         disc(7.5f, 7.5f, 0.4f, cell)
     }
 
@@ -387,12 +383,12 @@ private class Cutter(private val c: Canvas, theme: BoardTheme) {
             eachPlace(color) { px, py -> c.withTranslation(px, py) { paint(drawn("M-.6 .6V-.05Q-.55 -.55 0 -.78Q.55 -.55 .6 -.05V.6Z"), wall.fade(0.55f)) } }
         }
         triangles(ink, 0.07f)
-        val court = star(7.5f, 7.5f, 1.12f, 8, 0.76f)
+        val court = star(7.5f, 7.5f, 0.82f, 8, 0.76f)
         paint(court, cell)
         trace(court, ink, 0.07f)
-        disc(7.5f, 7.5f, 0.7f, gold)
-        ring(7.5f, 7.5f, 0.7f, ink, 0.07f)
-        disc(7.3f, 7.28f, 0.22f, WHITE.fade(0.55f))
+        disc(7.5f, 7.5f, 0.5f, gold)
+        ring(7.5f, 7.5f, 0.5f, ink, 0.07f)
+        disc(7.36f, 7.34f, 0.15f, WHITE.fade(0.55f))
     }
 
     /** From planet to planet, over six-sided pads. */
@@ -425,9 +421,10 @@ private class Cutter(private val c: Canvas, theme: BoardTheme) {
             trace(pad, s.color?.let(::dye) ?: mark, 0.06f)
             if (s.star || s.start) paint(star(s.cx, s.cy, 0.36f, 4, 0.36f), if (s.start) WHITE else gold)
         }
-        paint(star(7.5f, 7.5f, 1.5f, 16, 0.76f), rgb(0xFF9F1C))
-        disc(7.5f, 7.5f, 1.08f, gold)
-        quarters(0.9f)
+        quarters(1.48f)
+        ring(7.5f, 7.5f, 1.48f, WHITE.fade(0.5f), 0.05f)
+        paint(star(7.5f, 7.5f, 0.84f, 16, 0.76f), rgb(0xFF9F1C))
+        disc(7.5f, 7.5f, 0.56f, gold)
     }
 
     /** Drawn with a pen in a school notebook. */
@@ -533,10 +530,7 @@ private class Cutter(private val c: Canvas, theme: BoardTheme) {
             disc(s.cx - 0.17f, s.cy - 0.2f, 0.07f, WHITE.fade(0.8f))
             if (s.star || s.start) splash(s.cx, s.cy, 0.24f, 7, if (s.start) WHITE else mark)
         }
-        aroundTheMiddle { color ->
-            fill.color = dye(color)
-            c.drawOval(7.55f, 6.72f, 9f, 8.28f, fill)
-        }
-        splash(7.5f, 7.5f, 0.42f, 9, WHITE)
+        quarters(1.48f)
+        splash(7.5f, 7.5f, 0.6f, 9, WHITE)
     }
 }
