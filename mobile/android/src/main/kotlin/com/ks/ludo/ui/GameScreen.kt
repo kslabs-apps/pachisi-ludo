@@ -250,7 +250,7 @@ fun GameScreen(
                         if (!reduceMotion && move != null && move.path.first() != Position.YARD) {
                             val now = (value * (move.path.size - 1) + 0.001f).toInt()
                             if (now > landed) {
-                                sound.playHop(landed)
+                                sound.playHop(landed, move.color.ordinal)
                                 landed = now
                             }
                         }
@@ -258,7 +258,7 @@ fun GameScreen(
 
                     // Capture moment: impact ring + knock sound/vibration + simultaneous run home (<= 0.9 s).
                     if (move != null && move.captured.isNotEmpty()) {
-                        sound.play(Sound.HISS, pace.soundRate)
+                        sound.playCapture(pace.soundRate)
                         if (sound.vibrationOn) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         if (!reduceMotion) {
                             launch {
@@ -278,8 +278,8 @@ fun GameScreen(
                 controller.settled = shown.id
                 settled = true
                 when {
-                    events.any { it is GameEvent.Won } -> sound.play(Sound.WIN)
-                    events.any { it is GameEvent.Home } -> sound.play(Sound.HOME)
+                    events.any { it is GameEvent.Won } -> sound.playWin()
+                    events.any { it is GameEvent.Home } -> sound.playHome()
                     events.any { it is GameEvent.Safe } -> sound.play(Sound.SAFE)
                 }
                 events.filterIsInstance<GameEvent.Home>().firstOrNull()?.takeIf { step.outcome != Outcome.OVER }?.let { home ->
@@ -298,7 +298,7 @@ fun GameScreen(
                 state.phase == Phase.ROLL && computer -> {
                     delay(speed.current.of(THINK_MILLIS).toLong())
                     snapshotFlow { waits }.first { !it }
-                    controller.roll()
+                    controller.roll(state)
                 }
                 state.phase == Phase.MOVE && (computer || only != null) -> {
                     delay(speed.current.of(if (computer) THINK_MILLIS else ONLY_MOVE_MILLIS).toLong())

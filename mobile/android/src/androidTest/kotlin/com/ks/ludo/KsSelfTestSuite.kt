@@ -461,7 +461,6 @@ class KsSelfTestSuite {
         for ((tag, name) in listOf("hi" to "पचीसी लूडो", "en" to "Pachisi Ludo")) {
             launch()
             openSettings()
-            tap("language")
             tap("language-$tag")
             val wanted = if (tag == "hi") "सेटिंग्स" else "Settings"
             waitFor(wanted) { compose.onAllNodesWithText(wanted).fetchSemanticsNodes().isNotEmpty() }
@@ -479,7 +478,6 @@ class KsSelfTestSuite {
         for (mode in listOf(ThemeMode.DARK, ThemeMode.LIGHT)) {
             launch()
             openSettings()
-            tap("theme")
             tap("theme-$mode")
             waitFor("$mode") { night() == (mode == ThemeMode.DARK) }
             launch()

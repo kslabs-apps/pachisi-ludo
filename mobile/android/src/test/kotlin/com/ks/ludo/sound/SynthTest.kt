@@ -19,8 +19,8 @@ class SynthTest {
             assertTrue("$sound ends with a click", kotlin.math.abs(pcm.last().toInt()) < 400)
             total += pcm.size
         }
-        // All of them together stay small: under 400 KB of samples.
-        assertTrue("$total samples", total * 2 < 400_000)
+        // All of them together stay small: under 1.2 MB of samples.
+        assertTrue("$total samples", total * 2 < 1_200_000)
     }
 
     @Test fun `the same every time`() {
@@ -30,6 +30,19 @@ class SynthTest {
     @Test fun `dice roll variants sound distinct`() {
         val rendered = Synth.rollVariants.map { Synth.render(it).toList() }.toSet()
         assertEquals(Synth.rollVariants.size, rendered.size)
+    }
+
+    @Test fun `a capture hisses, high and without a note, and does not always sound the same`() {
+        // How often the wave crosses zero: a hiss does it thousands of times a second, wood and brass far less.
+        fun crossings(sound: Sound): Double {
+            val pcm = Synth.render(sound)
+            return (1 until pcm.size).count { (pcm[it - 1] < 0) != (pcm[it] < 0) } * Synth.RATE.toDouble() / pcm.size
+        }
+        for (hiss in SoundStyle.LIVELY.capture) assertTrue("$hiss: ${crossings(hiss)}", crossings(hiss) > 8000)
+        assertTrue(crossings(Sound.KNOCK) < 4000)
+        for (sounds in listOf(SoundStyle.LIVELY.capture, SoundStyle.LIVELY.home)) {
+            assertEquals(3, sounds.map { Synth.render(it).toList() }.toSet().size)
+        }
     }
 
     @Test fun `a valid WAV header`() {

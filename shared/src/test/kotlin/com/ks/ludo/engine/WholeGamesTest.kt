@@ -26,6 +26,10 @@ class WholeGamesTest {
             val move = checkNotNull(step.move) { "another roll without a move: $before" }
             assertTrue("another roll for nothing: $move", step.die == 6 || move.captured.isNotEmpty() || move.reachedHome)
         }
+        if (step.outcome in listOf(Outcome.NEXT, Outcome.NO_MOVE, Outcome.THREE_SIXES)) {
+            assertTrue("the turn did not pass: $before", state.turn != before.turn)
+        }
+        if (state.rules.threeSixes) assertTrue(state.sixes < 3)
         if (state.phase != Phase.OVER) {
             assertTrue(Ludo.stillPlays(state, state.turn))
             assertEquals(state.players.filter { it.isHome }.map { it.color }.toSet(), state.places.toSet())
