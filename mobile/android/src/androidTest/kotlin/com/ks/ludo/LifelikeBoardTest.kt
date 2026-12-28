@@ -9,6 +9,8 @@ import android.os.SystemClock
 import android.util.Log
 import android.view.KeyEvent
 import android.widget.Button
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -30,6 +32,9 @@ import com.ks.ludo.engine.Rules
 import com.ks.ludo.engine.SavedGame
 import com.ks.ludo.ui.BoardBgMode
 import com.ks.ludo.ui.BoardThemes
+import com.ks.ludo.ui.DiceColor
+import com.ks.ludo.ui.DiceLook
+import com.ks.ludo.ui.DicePreference
 import com.ks.ludo.ui.GameSpeed
 import com.ks.ludo.ui.GameSpeedPreference
 import com.ks.ludo.ui.bakeBoardBitmap
@@ -64,6 +69,8 @@ class LifelikeBoardTest {
             app.boardTheme.setBoard(BoardThemes.all.first())
             app.boardTheme.setBackground(BoardBgMode.MATCH_BOARD)
             app.speed.set(GameSpeed.NORMAL)
+            app.dice.choose(DiceLook.CLASSIC)
+            app.dice.choose(DiceColor.BOARD)
         }
         prefs.edit().clear().commit()
     }
@@ -122,6 +129,38 @@ class LifelikeBoardTest {
             tapBoardAfter(60)
         }
         waitFor("the die") { shown("roll") }
+    }
+
+    /** The die chosen in the middle of a game is kept, is the one in the game, and every look rolls to its end. */
+    @Test
+    fun theDieCanBeChosen() {
+        open(state(listOf(3, 20, -1, -1), listOf(0, 10, -1, -1)), 4)
+        compose.onNodeWithTag("open-themes").performClick()
+        waitFor("the boards") { shown("theme-dice") }
+        compose.onNodeWithTag("theme-dice").performClick()
+        waitFor("the dice") { shown("dice-chooser") && !shown("theme-chooser") }
+        assertTrue("the first dice are in sight", wholeInSight("dice-classic"))
+        // The classic die has no colour to choose; the dots stay where they are, and nothing moves when another is chosen.
+        fun top(tag: String) = compose.onNodeWithTag(tag).fetchSemanticsNode().positionInWindow.y
+        compose.onNodeWithTag("dice-color-pink").performScrollTo().assertIsNotEnabled()
+        val before = top("dice-color-pink") to top("dice-done")
+        instrumentation.runOnMainSync { app.dice.choose(DiceLook.SOLID) }
+        compose.onNodeWithTag("dice-color-pink").assertIsEnabled()
+        assertEquals("the page jumped", before, top("dice-color-pink") to top("dice-done"))
+        instrumentation.runOnMainSync { app.dice.choose(DiceLook.CLASSIC) }
+        for (look in DiceLook.entries.reversed()) {
+            compose.onNodeWithTag("dice-${look.id}").performScrollTo().performClick()
+            assertEquals(look, app.dice.look)
+        }
+        compose.onNodeWithTag("dice-hindi").performScrollTo().performClick()
+        compose.onNodeWithTag("dice-color-pink").performScrollTo().performClick()
+        compose.onNodeWithTag("dice-preview").performClick()
+        compose.onNodeWithTag("dice-done").performClick()
+        waitFor("the game") { !shown("dice-chooser") }
+        val kept = DicePreference(app.getSharedPreferences("settings", Context.MODE_PRIVATE))
+        assertEquals(DiceLook.HINDI to DiceColor.PINK, kept.look to kept.color)
+        rollAndWait()
+        assertEquals(Phase.MOVE, app.game.game?.phase)
     }
 
     /** With a remote only the middle key is needed to roll, to move the first token and to roll again. */
@@ -218,6 +257,7 @@ class LifelikeBoardTest {
         val four = Ludo.newGame(Rules(Mode.FOUR), setOf(LudoColor.GREEN, LudoColor.BLUE)).let { new ->
             new.copy(players = new.players.map { it.copy(tokens = listOf(3, 20, -1, 53)) })
         }
+        instrumentation.runOnMainSync { app.boardTheme.setBoard(BoardThemes.all.first()) }
         open(four)
         waitFor("the die") { shown("roll") }
         val dark = app.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
@@ -232,6 +272,12 @@ class LifelikeBoardTest {
         waitFor("the chooser") { shown("theme-chooser") }
         picture("$look-2-chooser")
         assertBoardsInSight()
+        val config = app.resources.configuration
+        if (config.fontScale < 1.3f && config.screenWidthDp > config.screenHeightDp) assertTrue("the backgrounds are cut off", wholeInSight("bg-wood"))
+        compose.onNodeWithTag("theme-dice").performClick()
+        waitFor("the dice") { shown("dice-chooser") }
+        picture("$look-2-dice")
+        if (config.fontScale < 1.3f && config.screenHeightDp >= 800) assertTrue("colours are hidden", wholeInSight("dice-color-maroon"))
         scenario?.close()
         open(state(listOf(56, 57, 57, 57), listOf(0, 10, -1, -1)), 1)
         click("roll")
@@ -250,6 +296,8 @@ class LifelikeBoardTest {
             }
             picture("$look-6-setup-open")
             assertTrue("the board left the first screen", shown("setup-board"))
+            assertTrue("the save button is not in sight", wholeInSight("names-save"))
+            compose.onNodeWithTag("names-save").performClick()
             assertTrue("the start button left the first screen", wholeInSight("start"))
         }
         compose.onNodeWithTag("settings").performClick()
@@ -382,7 +430,7 @@ class LifelikeBoardTest {
         val game = Ludo.newGame(Rules(Mode.FOUR), emptySet()).let { new ->
             val given = mapOf(
                 LudoColor.RED to listOf(3, 20, -1, 53), LudoColor.GREEN to listOf(57, 30, 9, -1),
-                LudoColor.YELLOW to listOf(-1, -1, 14, 40), LudoColor.BLUE to listOf(57, 57, 2, -1),
+                LudoColor.YELLOW to listOf(-1, -1, 14, 40), LudoColor.BLUE to listOf(57, 57, 57, 2),
             )
             new.copy(players = new.players.map { it.copy(tokens = given.getValue(it.color)) }, places = emptyList(), phase = Phase.MOVE, die = 2)
         }
@@ -410,6 +458,13 @@ class LifelikeBoardTest {
         compose.onNodeWithTag("open-themes").performClick()
         waitFor("the chooser") { shown("theme-chooser") }
         picture("chooser")
+        // Every die, in a game and in its own chooser.
+        compose.onNodeWithTag("theme-dice").performClick()
+        waitFor("the dice") { shown("dice-chooser") }
+        for (look in DiceLook.entries) {
+            instrumentation.runOnMainSync { app.dice.choose(look); app.dice.choose(DiceColor.entries[(look.ordinal + 1) % DiceColor.entries.size]) }
+            picture("dice-${look.id}")
+        }
     }
 
     /** How long each board takes to draw at the size of a phone; it is drawn once, off the main thread. */

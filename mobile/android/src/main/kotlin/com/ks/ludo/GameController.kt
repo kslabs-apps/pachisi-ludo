@@ -54,11 +54,22 @@ class GameController(private val prefs: SharedPreferences, private val dice: Dic
     var setup: Setup = readSetup()
 
     /** The names given for the game on the table. */
-    private var names: Map<LudoColor, String> = setup.names
+    private var names: Map<LudoColor, String> by mutableStateOf(setup.names)
 
     /** The names of the people who play [state]; a colour without one goes by its colour. */
     fun names(state: GameState): Map<LudoColor, String> =
         names.filterKeys { color -> state.players.any { it.color == color && it.kind == PlayerKind.HUMAN } }
+
+    /** Keeps [new] at once: for the game on the table, the next one and the next time the app opens (LD-012). */
+    fun saveNames(new: Map<LudoColor, String>) {
+        setup = setup.copy(names = new)
+        names = new
+        prefs.edit { putNames(new) }
+        toDisk()
+    }
+
+    private fun SharedPreferences.Editor.putNames(names: Map<LudoColor, String>) =
+        putStringSet(KEY_NAMES, names.map { (color, name) -> "${color.name}=$name" }.toSet())
 
     /** Starts [setup]'s game; [from] a given position instead of the first one (DEV demos, [Demo]). */
     fun start(setup: Setup, from: GameState? = null) {
@@ -71,7 +82,7 @@ class GameController(private val prefs: SharedPreferences, private val dice: Dic
         prefs.edit {
             putString(KEY_SETUP, SavedGame.write(state))
             putStringSet(KEY_COMPUTERS, setup.computers.map { it.name }.toSet())
-            putStringSet(KEY_NAMES, setup.names.map { (color, name) -> "${color.name}=$name" }.toSet())
+            putNames(setup.names)
             putString(KEY_GAME, SavedGame.write(state))
         }
         toDisk()
@@ -91,8 +102,12 @@ class GameController(private val prefs: SharedPreferences, private val dice: Dic
         }
     }
 
-    fun roll() {
-        val state = game?.takeIf { it.phase == Phase.ROLL } ?: return
+    /**
+     * Rolls for the turn that [seen] shows. A second touch before the screen has followed the first one still sees
+     * the old turn, and must not roll for the next player (LD-011).
+     */
+    fun roll(seen: GameState? = game) {
+        val state = game?.takeIf { it === seen && it.phase == Phase.ROLL } ?: return
         show(state, Ludo.roll(state, dice.roll()))
     }
 
@@ -118,7 +133,7 @@ class GameController(private val prefs: SharedPreferences, private val dice: Dic
 
     private fun readSetup(): Setup {
         val default = Setup()
-        val rules = SavedGame.read(prefs.getString(KEY_SETUP, null))?.rules ?: return default
+        val rules = SavedGame.read(prefs.getString(KEY_SETUP, null))?.rules ?: return default.copy(names = readNames())
         val computers = prefs.getStringSet(KEY_COMPUTERS, null)
             ?.mapNotNull { name -> LudoColor.entries.find { it.name == name } }?.toSet()
         return Setup(rules, computers ?: default.computers, readNames())

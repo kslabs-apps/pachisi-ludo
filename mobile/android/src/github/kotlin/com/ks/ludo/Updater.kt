@@ -5,6 +5,7 @@ import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import androidx.core.content.edit
+import com.ks.ludo.ui.SettingsCard
 import com.ks.utility.appupdate.GitHubRepo
 import com.ks.utility.appupdate.UpdateEngine
 import com.ks.utility.appupdate.UpdatePlatform
@@ -41,7 +42,7 @@ class Updater(app: Context, isPlaying: () -> Boolean) {
 
     /** In Settings. */
     @Composable
-    fun Section() = UpdatesSection(updates)
+    fun Section() = SettingsCard { UpdatesSection(updates) }
 
     /** At the root of the app. */
     @Composable

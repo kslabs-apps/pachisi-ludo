@@ -3,9 +3,7 @@ package com.ks.ludo.ui
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -51,22 +49,6 @@ fun DrawScope.drawToken(color: LudoColor, center: Offset, radius: Float, colors:
     drawCircle(colors.thread, radius * 0.9f, center)
     drawCircle(dye.fill, radius * 0.75f, center)
     drawSymbol(color, center, radius * 0.4f, dye.on)
-}
-
-/** The face of a die with [pips] dots, filling the canvas. */
-fun DrawScope.drawDie(pips: Int, face: Color, ink: Color, rim: Color) {
-    val side = size.minDimension
-    val line = side * 0.05f
-    drawRoundRect(rim, size = Size(side, side), cornerRadius = CornerRadius(side * 0.2f))
-    drawRoundRect(face, Offset(line, line), Size(side - 2 * line, side - 2 * line), CornerRadius(side * 0.16f))
-    val (low, mid, high) = Triple(side * 0.27f, side * 0.5f, side * 0.73f)
-    val dots = buildList {
-        if (pips % 2 == 1) add(Offset(mid, mid))
-        if (pips >= 2) { add(Offset(low, low)); add(Offset(high, high)) }
-        if (pips >= 4) { add(Offset(high, low)); add(Offset(low, high)) }
-        if (pips == 6) { add(Offset(low, mid)); add(Offset(high, mid)) }
-    }
-    for (dot in dots) drawCircle(ink, side * 0.085f, dot)
 }
 
 /** A token as a label beside a player's name. */

@@ -7,18 +7,20 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class BoardThemesTest {
-    @Test fun `all 2 boards and 17 themes are registered with unique ids`() {
-        assertEquals(19, BoardThemes.all.size)
+    @Test fun `Classic, the shaped boards and the 19 older ones are registered with unique ids`() {
+        assertEquals(28, BoardThemes.all.size)
+        assertEquals("each new structure once, the frame for the older ones", 19, BoardThemes.all.count { it.layout == BoardLayout.FRAME })
+        assertEquals(BoardLayout.entries.toSet(), BoardThemes.all.map { it.layout }.toSet())
+        assertTrue("Diwali stays (owner)", BoardThemes.all.any { it.id == "diwali" })
         val ids = BoardThemes.all.map { it.id }
         assertEquals(ids.size, ids.toSet().size)
-        assertEquals(BoardThemes.CLOTH, BoardThemes.all.first())
-        assertEquals(BoardThemes.WOOD, BoardThemes.all[1])
+        assertEquals(BoardThemes.CLASSIC, BoardThemes.all.first())
     }
 
-    @Test fun `missing or broken theme id safely falls back to Cloth`() {
-        assertEquals(BoardThemes.CLOTH, BoardThemes.byId(null))
-        assertEquals(BoardThemes.CLOTH, BoardThemes.byId(""))
-        assertEquals(BoardThemes.CLOTH, BoardThemes.byId("does_not_exist"))
+    @Test fun `missing or broken theme id safely falls back to Classic`() {
+        assertEquals(BoardThemes.CLASSIC, BoardThemes.byId(null))
+        assertEquals(BoardThemes.CLASSIC, BoardThemes.byId(""))
+        assertEquals(BoardThemes.CLASSIC, BoardThemes.byId("does_not_exist"))
         assertEquals(BoardThemes.WOOD, BoardThemes.byId("wood"))
         assertEquals(BoardThemes.byId("diwali").id, "diwali")
     }
@@ -37,12 +39,12 @@ class BoardThemesTest {
         }
     }
 
-    @Test fun `stepping wraps cleanly across all 19 entries`() {
-        assertEquals(BoardThemes.all.last(), BoardThemes.step(BoardThemes.CLOTH, -1))
-        assertEquals(BoardThemes.CLOTH, BoardThemes.step(BoardThemes.all.last(), +1))
-        var cursor = BoardThemes.CLOTH
+    @Test fun `stepping wraps cleanly across all entries`() {
+        assertEquals(BoardThemes.all.last(), BoardThemes.step(BoardThemes.CLASSIC, -1))
+        assertEquals(BoardThemes.CLASSIC, BoardThemes.step(BoardThemes.all.last(), +1))
+        var cursor = BoardThemes.CLASSIC
         repeat(BoardThemes.all.size) { cursor = BoardThemes.step(cursor, +1) }
-        assertEquals(BoardThemes.CLOTH, cursor)
+        assertEquals(BoardThemes.CLASSIC, cursor)
     }
 
     @Test fun `background mode parsing falls back to match board`() {
@@ -53,9 +55,10 @@ class BoardThemesTest {
     }
 
     @Test fun `every board has its own motif, and the background follows the choice`() {
-        assertEquals(BoardThemes.all.size, BoardThemes.all.map { it.motif }.toSet().size)
+        val framed = BoardThemes.all.filter { it.layout == BoardLayout.FRAME }
+        assertEquals(framed.size, framed.map { it.motif }.toSet().size)
         for (board in BoardThemes.all) {
-            assertEquals(board.motif, BoardThemes.resolveBackground(board, BoardBgMode.MATCH_BOARD).pattern)
+            assertEquals(board.backgroundMotif, BoardThemes.resolveBackground(board, BoardBgMode.MATCH_BOARD).pattern)
             assertEquals(BoardThemes.CLOTH.motif, BoardThemes.resolveBackground(board, BoardBgMode.CLOTH).pattern)
             assertEquals(BoardThemes.WOOD.motif, BoardThemes.resolveBackground(board, BoardBgMode.WOOD).pattern)
         }

@@ -13,7 +13,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import com.ks.ludo.ui.GameScreen
+import com.ks.ludo.ui.DiceChooserDialog
 import com.ks.ludo.ui.LocalCovered
+import com.ks.ludo.ui.LocalDice
 import com.ks.ludo.ui.LudoTheme
 import com.ks.ludo.ui.SettingsScreen
 import com.ks.ludo.ui.SetupScreen
@@ -34,6 +36,7 @@ class MainActivity : AppCompatActivity() {
             LudoTheme(app.boardTheme.current) {
                 var screen by rememberSaveable { mutableStateOf(Screen.SETUP) }
                 var showBoardChooser by rememberSaveable { mutableStateOf(false) }
+                var showDiceChooser by rememberSaveable { mutableStateOf(false) }
                 val toSetup = {
                     app.game.clear()
                     screen = Screen.SETUP
@@ -41,7 +44,7 @@ class MainActivity : AppCompatActivity() {
                 BackHandler(enabled = screen != Screen.SETUP, onBack = toSetup)
                 val game = app.game.game
                 SideEffect { app.playing = screen == Screen.GAME }
-                CompositionLocalProvider(LocalCovered provides showBoardChooser) {
+                CompositionLocalProvider(LocalCovered provides showBoardChooser, LocalDice provides app.dice) {
                     when {
                         screen == Screen.SETTINGS -> SettingsScreen(
                             theme = app.theme,
@@ -49,6 +52,7 @@ class MainActivity : AppCompatActivity() {
                             speed = app.speed,
                             sound = app.sound,
                             onOpenBoardChooser = { showBoardChooser = true },
+                            onOpenDiceChooser = { showDiceChooser = true },
                             onBack = toSetup,
                             updates = { app.updater.Section() },
                             onDemo = if (BuildConfig.DEV) { demo -> app.game.start(demo.setup, demo.state()); screen = Screen.GAME } else null,
@@ -61,7 +65,7 @@ class MainActivity : AppCompatActivity() {
                             speed = app.speed,
                             onOpenBoardChooser = { showBoardChooser = true },
                             onBack = toSetup,
-                            paused = showBoardChooser,
+                            paused = showBoardChooser || showDiceChooser,
                         )
                         else -> SetupScreen(
                             game = app.game,
@@ -73,7 +77,17 @@ class MainActivity : AppCompatActivity() {
                     }
                 }
                 if (showBoardChooser) {
-                    ThemeChooserDialog(preference = app.boardTheme, onDismiss = { showBoardChooser = false })
+                    ThemeChooserDialog(
+                        preference = app.boardTheme,
+                        onOpenDice = {
+                            showDiceChooser = true
+                            showBoardChooser = false
+                        },
+                        onDismiss = { showBoardChooser = false },
+                    )
+                }
+                if (showDiceChooser) {
+                    CompositionLocalProvider(LocalDice provides app.dice) { DiceChooserDialog(app.boardTheme) { showDiceChooser = false } }
                 }
                 app.updater.Popup()
             }

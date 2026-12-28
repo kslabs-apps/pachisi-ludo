@@ -1,12 +1,15 @@
 package com.ks.ludo
 
 import android.content.SharedPreferences
+import com.ks.ludo.engine.Ludo
 import com.ks.ludo.engine.LudoColor
 import com.ks.ludo.engine.Mode
+import com.ks.ludo.engine.Phase
 import com.ks.ludo.engine.Rules
 import com.ks.ludo.engine.SavedGame
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
@@ -42,6 +45,60 @@ class GameControllerTest {
         later.again()
         assertEquals(setup, later.setup)
         assertEquals(people, later.names(checkNotNull(open().game)))
+    }
+
+    // issue: LD-011
+    @Test fun `a second touch on the die that still shows the old turn rolls nothing`() {
+        val game = open()
+        // No token is out, so a 1 ends the turn at once.
+        game.start(Setup(Rules(Mode.TWO, tokensOut = 0), computers = emptySet()))
+        val seen = checkNotNull(game.game)
+        game.roll(seen)
+        val after = checkNotNull(game.game)
+        assertEquals(LudoColor.YELLOW, after.turn)
+        game.roll(seen)
+        assertEquals("the next player still has the roll", after, game.game)
+        assertEquals(1, game.shown?.id)
+    }
+
+    // issue: LD-011
+    @Test fun `quick double touches through a whole game never give a turn nobody saw`() {
+        val random = java.util.Random(5)
+        val game = GameController(prefs) { 1 + random.nextInt(6) }
+        game.start(Setup(Rules(Mode.TWO), computers = emptySet()))
+        repeat(20_000) {
+            val seen = checkNotNull(game.game)
+            if (seen.phase == Phase.OVER) return
+            val before = game.shown?.id ?: 0
+            if (seen.phase == Phase.ROLL) {
+                repeat(3) { game.roll(seen) }
+                assertEquals("one touch too many rolled", before + 1, game.shown?.id)
+            } else {
+                game.move(Ludo.legalMoves(seen).first())
+            }
+            val step = checkNotNull(game.shown).step
+            if (game.game?.phase == Phase.ROLL && game.game?.turn == seen.turn) {
+                val move = checkNotNull(step.move) { "another turn without a move: $step" }
+                assertTrue("$step", step.die == 6 || move.captured.isNotEmpty() || move.reachedHome)
+            }
+        }
+        throw AssertionError("the game never ended")
+    }
+
+    // issue: LD-012
+    @Test fun `saved names count at once, for the game on the table and before any game`() {
+        val first = mapOf(LudoColor.RED to "Amit")
+        open().saveNames(first)
+        assertEquals("kept before the first game", first, open().setup.names)
+
+        val game = open()
+        game.start(Setup(Rules(Mode.TWO), computers = emptySet(), names = first))
+        val second = mapOf(LudoColor.RED to "Asha", LudoColor.YELLOW to "Ravi")
+        game.saveNames(second)
+        assertEquals(second, game.names(checkNotNull(game.game)))
+        val later = open()
+        assertEquals(second, later.names(checkNotNull(later.game)))
+        assertEquals(second, later.setup.names)
     }
 
     @Test fun `damaged names are cleaned or ignored`() {

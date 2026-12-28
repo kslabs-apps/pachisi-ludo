@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.4.0 · 2026-12-28
+
+- **No more extra chance out of nowhere:** a six that none of your tokens can use now ends the turn. Another roll comes only when you play a six, cut a token or bring one home.
+- **The hiss is back:** a cut token hisses again, a token home and the win sound far livelier, and each player's token has its own pitch. Prefer it calm? Settings has a sound style, and buttons to listen first.
+- **A real celebration:** a golden 3D cup drops in and turns for the winner, with fireworks and confetti; a token home sends up a fountain of stars.
+- **Clearer settings:** everything in groups, one tap instead of drop-down lists, two columns on a tablet.
+- **Nine new boards, each built differently:** Classic (now the default), Old Pachisi, Garden stones, Metro map, Chakra, Four forts, Night sky, Notebook and Holi. The 19 boards from before are all still there.
+- **Choose your die:** the classic white one, five more flat ones (also with Hindi numbers) and three in 3D, in 13 colours.
+- **Easier to read:** the safe stations on the Metro map are big, with a star, and finished tokens stand side by side without covering the picture in the middle.
+- **Names that stay:** a Save button under the names, and "Names saved" when it is done. New names now also count for the game you continue; before, they were lost there.
+- **One touch, one roll:** two very quick touches on the die no longer also roll for the next player.
+- **Steadier updates from Settings:** a download that breaks off tries again and goes on where it stopped.
+
 ## 1.3.0 · 2026-12-26
 
 - **19 boards to choose from:** Cloth, Wood and 17 themes such as Diwali, Forest, Sea, Space and Himalaya, each with its own tokens and die. Change the board at any time, even in the middle of a game. All are free.

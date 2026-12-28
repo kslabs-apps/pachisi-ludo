@@ -81,7 +81,7 @@ fun bakeBackgroundTile(bg: ResolvedBackground, tilePx: Int = BG_TILE_PX): Bitmap
     val s = tilePx.toFloat()
     c.drawColor(bg.base.toArgb())
     val brush = Brushwork(c)
-    c.withScale(s / 4f, s / 4f) { brush.backgroundFigures(bg.pattern) }
+    bg.pattern?.let { c.withScale(s / 4f, s / 4f) { brush.backgroundFigures(it) } }
     // A wash of the ground colour makes the figures quiet, without a second layer.
     c.drawColor(bg.base.copy(alpha = BG_WASH).toArgb())
     Grain(bg.surface, s, 1).lay(0.7f) { c.drawRect(0f, 0f, s, s, it) }
@@ -95,7 +95,8 @@ fun bakeBackgroundTile(bg: ResolvedBackground, tilePx: Int = BG_TILE_PX): Bitmap
  * home-stretch entrance arrows, central four-triangle home jewel, and corner ornaments.
  */
 fun bakeBoardBitmap(theme: BoardTheme, rawSizePx: Int): Bitmap {
-    val sizePx = rawSizePx.coerceIn(240, MAX_BOARD_BITMAP_PX)
+    val sizePx = rawSizePx.coerceIn(96, MAX_BOARD_BITMAP_PX)
+    if (theme.layout != BoardLayout.FRAME) return bakeShapedBoard(theme, sizePx)
     val bmp = createBitmap(sizePx, sizePx)
     val c = AndroidCanvas(bmp)
     val s = sizePx.toFloat()

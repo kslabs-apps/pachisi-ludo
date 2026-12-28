@@ -22,6 +22,8 @@ class SoundPlayer(context: Context, private val prefs: SharedPreferences) {
     private val folder = File(context.cacheDir, "sounds")
     private val ready = ConcurrentHashMap<Sound, Int>()
     private var rollCount = 0
+    private var captureCount = 0
+    private var homeCount = 0
     private val pool: SoundPool = SoundPool.Builder()
         .setMaxStreams(5)
         .setAudioAttributes(
@@ -32,6 +34,17 @@ class SoundPlayer(context: Context, private val prefs: SharedPreferences) {
     /** Sound on or off; saved, on by default. */
     var on: Boolean by mutableStateOf(prefs.getBoolean(KEY_SOUND, true))
         private set
+
+    /** With a hiss and fanfares, or calm wood; saved, lively by default. */
+    var style: SoundStyle by mutableStateOf(SoundStyle.entries.firstOrNull { it.name == prefs.getString(KEY_STYLE, null) } ?: SoundStyle.LIVELY)
+        private set
+
+    /** Plays the new style's capture at once, so that the choice can be heard. */
+    fun chooseStyle(style: SoundStyle) {
+        this.style = style
+        prefs.edit { putString(KEY_STYLE, style.name) }
+        playCapture(1f)
+    }
 
     /** Gentle turn chime; saved, off by default (Spec 18 §1b C). */
     var turnChimeOn: Boolean by mutableStateOf(prefs.getBoolean(KEY_TURN_CHIME, false))
@@ -81,10 +94,18 @@ class SoundPlayer(context: Context, private val prefs: SharedPreferences) {
         } else sound
         val id = ready[chosen] ?: return
         val volume = if (chosen == Sound.YOUR_TURN) 0.5f else 1f
-        pool.play(id, volume, volume, if (chosen == Sound.WIN || chosen == Sound.HISS) 1 else 0, 0, rate.coerceIn(0.75f, 1.5f))
+        pool.play(id, volume, volume, if (chosen in LOUD) 1 else 0, 0, rate.coerceIn(0.75f, 1.5f))
     }
 
-    fun playHop(hopIndex: Int) = play(Sound.HOP, LifelikeMotion.hopPlaybackRate(hopIndex))
+    /** Each player's token has a pitch of its own, so that a long game does not sound the same all the time. */
+    fun playHop(hopIndex: Int, seat: Int) = play(Sound.HOP, LifelikeMotion.hopPlaybackRate(hopIndex) * SEAT_PITCH[seat % SEAT_PITCH.size])
+
+    /** The three hisses take turns. Only wood keeps up with the game's [rate]: a faster hiss would be shrill. */
+    fun playCapture(rate: Float) = play(style.capture[captureCount++ % style.capture.size], if (style == SoundStyle.WOOD) rate else 1f)
+
+    fun playHome() = play(style.home[homeCount++ % style.home.size])
+
+    fun playWin() = play(style.win)
 
     fun playYourTurn() {
         if (turnChimeOn) play(Sound.YOUR_TURN)
@@ -92,10 +113,15 @@ class SoundPlayer(context: Context, private val prefs: SharedPreferences) {
 
     companion object {
         private const val KEY_SOUND = "sound"
+        private const val KEY_STYLE = "sound_style"
         private const val KEY_VIBRATION = "vibration"
         private const val KEY_TURN_CHIME = "turn_chime"
 
+        /** A token's steps must not cut these off. */
+        private val LOUD = SoundStyle.entries.flatMap { it.capture + it.home + it.win }.toSet()
+        private val SEAT_PITCH = floatArrayOf(1f, 1.12f, 0.9f, 1.06f)
+
         /** Raised when [Synth] changes so cached WAV files are rebuilt. */
-        private const val VERSION = 3
+        private const val VERSION = 4
     }
 }

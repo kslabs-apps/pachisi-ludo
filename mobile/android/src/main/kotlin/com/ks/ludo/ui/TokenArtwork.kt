@@ -93,6 +93,8 @@ private class FigureMaker(private val fill: Color, private val theme: BoardTheme
     private val thread = theme.colors.thread
 
     fun make(): Figure = when (theme.tokenStyle) {
+        TokenStyle.MAP_PIN -> mapPin()
+        TokenStyle.DISC -> counter()
         TokenStyle.UPRIGHT_PIN -> pin()
         TokenStyle.BUTTON -> button()
         TokenStyle.DIYA -> diya()
@@ -117,6 +119,35 @@ private class FigureMaker(private val fill: Color, private val theme: BoardTheme
         Figure(theme.tokenStyle, body, gloss, Offset(symbolX, symbolY), symbolRadius, footY, footWidth)
 
     // ---- Figures ----
+
+    /** The pin of the classic game: white, round at the top, its point on the square, the player's colour in it. */
+    private fun mapPin(): Figure {
+        val pin = path {
+            moveTo(0f, 0.42f)
+            cubicTo(-0.24f, -0.2f, -0.86f, -0.5f, -0.86f, -1.12f)
+            cubicTo(-0.86f, -1.62f, -0.48f, -1.98f, 0f, -1.98f)
+            cubicTo(0.48f, -1.98f, 0.86f, -1.62f, 0.86f, -1.12f)
+            cubicTo(0.86f, -0.5f, 0.24f, -0.2f, 0f, 0.42f)
+            close()
+        }
+        rim(pin)
+        add(pin, down(-1.98f, 0.42f, Color.White, Color(0xFFD9D6CE)))
+        add(oval(0f, -1.12f, 0.62f, 0.62f), ball(0f, -1.12f, 0.62f))
+        shine(-0.24f, -1.46f, 0.2f, 0.11f)
+        return figure(-1.1f, 0.36f, 0.4f, 0.5f)
+    }
+
+    /** A flat round counter with a light ring. */
+    private fun counter(): Figure {
+        val side = oval(0f, 0.16f, 0.9f, 0.86f)
+        val top = oval(0f, -0.06f, 0.9f, 0.86f)
+        edge(side + top)
+        add(side, solid(darken(fill, 0.45f)))
+        add(top, ball(0f, -0.06f, 0.9f))
+        add(oval(0f, -0.06f, 0.64f, 0.61f), solid(thread), style = line(0.12f))
+        gloss(arc(0f, -0.06f, 0.78f, 200f, 60f), Color.White, 0.7f, line(0.08f))
+        return figure(-0.06f, 0.36f, 0.3f, 0.95f)
+    }
 
     /** A turned playing piece: ball head, collar, flared body, broad foot. */
     private fun pin(): Figure {
