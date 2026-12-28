@@ -66,7 +66,6 @@ fun eventText(step: Step, name: @Composable (LudoColor) -> String): String {
         move != null -> stringResource(R.string.event_moved, player, die)
         step.outcome == Outcome.THREE_SIXES -> stringResource(R.string.event_three_sixes, player)
         step.outcome == Outcome.NO_MOVE -> stringResource(R.string.event_no_move, player, die)
-        step.outcome == Outcome.ROLL_AGAIN -> stringResource(R.string.event_six_no_move, player)
         else -> ""
     }
 }

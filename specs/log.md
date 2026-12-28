@@ -1,3 +1,7 @@
+# 2026-12-28
+
+* **Rule (owner)**: a six that cannot be played ends the turn ([Rules](rules.md)); a second quick touch on the die no longer rolls for the next player; `LD-011`, `LudoTest`, `WholeGamesTest`, `GameControllerTest`.
+
 # 2026-12-26
 
 * **CI**: the last job of `ci.yml`, `ci-pass`, succeeds only when every other job succeeded, so that `main` can require it; needed before releases run without an approval click (solo mode, D82).

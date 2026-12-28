@@ -458,7 +458,7 @@ fun GameScreen(
                             turnLight = light,
                             die = if (settled) state.die.takeIf { state.phase == Phase.MOVE } else step?.die,
                             rolling = if (!settled && step?.move == null && !reduceMotion) progress::value else null,
-                            onRoll = if (human && state.phase == Phase.ROLL && color == state.turn) controller::roll else null,
+                            onRoll = if (human && state.phase == Phase.ROLL && color == state.turn) ({ controller.roll(state) }) else null,
                             dieSize = dieSize,
                             badgeSize = badgeSize,
                             arrowSize = arrowSize,

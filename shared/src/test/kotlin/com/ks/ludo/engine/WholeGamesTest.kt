@@ -22,6 +22,10 @@ class WholeGamesTest {
         assertEquals(state.phase == Phase.MOVE, Ludo.legalMoves(state).isNotEmpty())
         assertEquals(state.phase == Phase.OVER, step.outcome == Outcome.OVER)
         assertEquals(step.move == null, before.players == state.players)
+        if (step.outcome == Outcome.ROLL_AGAIN) {
+            val move = checkNotNull(step.move) { "another roll without a move: $before" }
+            assertTrue("another roll for nothing: $move", step.die == 6 || move.captured.isNotEmpty() || move.reachedHome)
+        }
         if (state.phase != Phase.OVER) {
             assertTrue(Ludo.stillPlays(state, state.turn))
             assertEquals(state.players.filter { it.isHome }.map { it.color }.toSet(), state.places.toSet())

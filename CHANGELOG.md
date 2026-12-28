@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **No more extra chance out of nowhere:** a six that none of your tokens can use now ends the turn. Another roll comes only when you play a six, cut a token or bring one home.
+- **One touch, one roll:** two very quick touches on the die no longer also roll for the next player.
+
 ## 1.3.0 · 2026-12-26
 
 - **19 boards to choose from:** Cloth, Wood and 17 themes such as Diwali, Forest, Sea, Space and Himalaya, each with its own tokens and die. Change the board at any time, even in the middle of a game. All are free.

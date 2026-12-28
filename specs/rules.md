@@ -20,8 +20,8 @@ The code is `shared/src/main/kotlin/com/ks/ludo/engine`; `LudoTest` has a test f
 
 1. Red begins; turns go clockwise.
 2. The player rolls and moves one token by the whole number. Only a six brings a token out of the yard, onto its start square.
-3. A six, a capture or a token reaching home gives another roll, without exception as long as the player has a token to move (one, also when several happen at once). A six that cannot be played still gives another roll.
-4. A roll that cannot be played ends the turn.
+3. Playing a six, a capture or a token reaching home gives another roll, without exception as long as the player has a token to move (one, also when several happen at once).
+4. A roll that cannot be played ends the turn, a six too. (Owner, 2026-12-28; until 1.3.0 such a six gave another roll.)
 5. Home needs the exact number.
 
 ## Captures

@@ -91,8 +91,12 @@ class GameController(private val prefs: SharedPreferences, private val dice: Dic
         }
     }
 
-    fun roll() {
-        val state = game?.takeIf { it.phase == Phase.ROLL } ?: return
+    /**
+     * Rolls for the turn that [seen] shows. A second touch before the screen has followed the first one still sees
+     * the old turn, and must not roll for the next player (LD-011).
+     */
+    fun roll(seen: GameState? = game) {
+        val state = game?.takeIf { it === seen && it.phase == Phase.ROLL } ?: return
         show(state, Ludo.roll(state, dice.roll()))
     }
 

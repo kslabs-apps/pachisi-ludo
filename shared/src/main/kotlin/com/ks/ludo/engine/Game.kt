@@ -99,9 +99,9 @@ data class Move(
 enum class Outcome {
     /** The player has to choose a token. */
     CHOOSE,
-    /** The same player rolls again: a six, a capture or a token home. */
+    /** The same player rolls again: a six was played, a capture or a token home. */
     ROLL_AGAIN,
-    /** The roll cannot be used; the next player rolls. */
+    /** The roll cannot be used, a six neither; the next player rolls. */
     NO_MOVE,
     /** The third six in a row: not played; the next player rolls. */
     THREE_SIXES,
@@ -151,7 +151,6 @@ object Ludo {
         return when {
             state.rules.threeSixes && sixes == 3 -> Step(nextTurn(rolled), player, die, Outcome.THREE_SIXES)
             legalMoves(rolled).isNotEmpty() -> Step(rolled, player, die, Outcome.CHOOSE)
-            die == 6 -> Step(rolled.copy(phase = Phase.ROLL), player, die, Outcome.ROLL_AGAIN)
             else -> Step(nextTurn(rolled), player, die, Outcome.NO_MOVE)
         }
     }

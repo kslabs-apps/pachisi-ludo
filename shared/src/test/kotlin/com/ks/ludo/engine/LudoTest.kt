@@ -89,11 +89,17 @@ class LudoTest {
         }
     }
 
-    @Test fun `a six nobody can use still rolls again`() {
+    // issue: LD-011
+    @Test fun `a six nobody can use ends the turn, also after a six that was played`() {
         val step = Ludo.roll(game(tokens = arrayOf(RED to listOf(55, 54, 56, 53))), 6)
-        assertEquals(Outcome.ROLL_AGAIN, step.outcome)
-        assertEquals(RED, step.state.turn)
+        assertEquals(Outcome.NO_MOVE, step.outcome)
+        assertEquals(GREEN, step.state.turn)
         assertEquals(Phase.ROLL, step.state.phase)
+        assertEquals(0, step.state.sixes)
+
+        val played = Ludo.move(Ludo.roll(game(tokens = arrayOf(RED to listOf(48, 54, 57, 57))), 6).state, 0)
+        assertEquals(Outcome.ROLL_AGAIN, played.outcome)
+        assertEquals(Outcome.NO_MOVE, Ludo.roll(played.state, 6).outcome)
     }
 
     @Test fun `the third six in a row is not played`() {

@@ -44,6 +44,20 @@ class GameControllerTest {
         assertEquals(people, later.names(checkNotNull(open().game)))
     }
 
+    // issue: LD-011
+    @Test fun `a second touch on the die that still shows the old turn rolls nothing`() {
+        val game = open()
+        // No token is out, so a 1 ends the turn at once.
+        game.start(Setup(Rules(Mode.TWO, tokensOut = 0), computers = emptySet()))
+        val seen = checkNotNull(game.game)
+        game.roll(seen)
+        val after = checkNotNull(game.game)
+        assertEquals(LudoColor.YELLOW, after.turn)
+        game.roll(seen)
+        assertEquals("the next player still has the roll", after, game.game)
+        assertEquals(1, game.shown?.id)
+    }
+
     @Test fun `damaged names are cleaned or ignored`() {
         open().start(Setup(computers = emptySet()))
         prefs.values["names"] = setOf("RED=  Maximiliana\n", "GREEN=‮", "PINK=Eve", "", "YELLOW")
