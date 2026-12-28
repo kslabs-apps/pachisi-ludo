@@ -1,5 +1,6 @@
 # 2026-12-28
 
+* **Sounds and settings (owner)**: the hiss of 1.2 is back, livelier sounds for a token home and the win, a sound style; the settings in groups, two columns on a wide screen ([Screens](screens.md)).
 * **Rule (owner)**: a six that cannot be played ends the turn ([Rules](rules.md)); a second quick touch on the die no longer rolls for the next player; `LD-011`, `LudoTest`, `WholeGamesTest`, `GameControllerTest`.
 
 # 2026-12-26

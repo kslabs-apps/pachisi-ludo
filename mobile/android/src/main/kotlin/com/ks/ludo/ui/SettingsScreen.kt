@@ -25,6 +25,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -63,7 +64,7 @@ fun SettingsScreen(
             Choices(
                 stringResource(R.string.common_theme_title),
                 listOf(
-                    ThemeMode.SYSTEM to stringResource(R.string.common_theme_system),
+                    ThemeMode.SYSTEM to stringResource(R.string.settings_system),
                     ThemeMode.LIGHT to stringResource(R.string.common_theme_light),
                     ThemeMode.DARK to stringResource(R.string.common_theme_dark),
                 ),
@@ -72,7 +73,7 @@ fun SettingsScreen(
             Choices(
                 stringResource(R.string.common_language),
                 listOf(
-                    "" to stringResource(R.string.common_language_system),
+                    "" to stringResource(R.string.settings_system),
                     "en" to stringResource(R.string.common_language_english),
                     "hi" to stringResource(R.string.common_language_hindi),
                 ),
@@ -169,10 +170,10 @@ private fun BoardRow(theme: BoardTheme, onClick: () -> Unit) {
         onClick = onClick,
         modifier = Modifier.fillMaxWidth().testTag("settings-board-chooser"),
         shape = MaterialTheme.shapes.small,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        color = Color.Transparent,
     ) {
         Row(
-            Modifier.heightIn(min = 56.dp).padding(horizontal = 12.dp, vertical = 8.dp),
+            Modifier.heightIn(min = 56.dp).padding(vertical = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -186,18 +187,17 @@ private fun BoardRow(theme: BoardTheme, onClick: () -> Unit) {
     }
 }
 
+/** Side by side; with large text below each other, so that no word is cut. */
+@Composable
+private fun columns(choices: Int): Int = if (LocalDensity.current.fontScale > 1.25f) 1 else choices
+
 /** Every choice in sight and one tap away, under its label. */
 @Composable
 private fun <T> Choices(label: String, options: List<Pair<T, String>>, selected: T, tag: String, onSelect: (T) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Row(
-            Modifier.fillMaxWidth().selectableGroup().testTag(tag).semantics { contentDescription = label },
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            for ((value, text) in options) {
-                Choice(text, value == selected, { onSelect(value) }, Modifier.weight(1f).heightIn(min = 48.dp).testTag("$tag-$value"), oneLine = true)
-            }
+        Grid(options, columns(options.size), Modifier.fillMaxWidth().selectableGroup().testTag(tag).semantics { contentDescription = label }) { (value, text), modifier ->
+            Choice(text, value == selected, { onSelect(value) }, modifier.testTag("$tag-$value"), oneLine = true)
         }
     }
 }
@@ -207,14 +207,13 @@ private fun <T> Choices(label: String, options: List<Pair<T, String>>, selected:
 private fun Listen(sound: SoundPlayer) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(stringResource(R.string.settings_listen), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            for ((text, play) in listOf<Pair<Int, () -> Unit>>(
-                R.string.listen_cut to { sound.playCapture(1f) },
-                R.string.listen_home to sound::playHome,
-                R.string.listen_win to sound::playWin,
-            )) {
-                Choice(stringResource(text), false, play, Modifier.weight(1f).heightIn(min = 48.dp).semantics { role = Role.Button }, oneLine = true)
-            }
+        val moments = listOf<Pair<Int, () -> Unit>>(
+            R.string.listen_cut to { sound.playCapture(1f) },
+            R.string.listen_home to sound::playHome,
+            R.string.listen_win to sound::playWin,
+        )
+        Grid(moments, columns(moments.size), Modifier.fillMaxWidth()) { (text, play), modifier ->
+            Choice(stringResource(text), false, play, modifier.semantics { role = Role.Button }, oneLine = true)
         }
     }
 }

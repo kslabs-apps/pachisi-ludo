@@ -3,6 +3,8 @@
 ## Unreleased
 
 - **No more extra chance out of nowhere:** a six that none of your tokens can use now ends the turn. Another roll comes only when you play a six, cut a token or bring one home.
+- **The hiss is back:** a cut token hisses again, a token home and the win sound far livelier, and each player's token has its own pitch. Prefer it calm? Settings has a sound style, and buttons to listen first.
+- **Clearer settings:** everything in groups, one tap instead of drop-down lists, two columns on a tablet.
 - **One touch, one roll:** two very quick touches on the die no longer also roll for the next player.
 
 ## 1.3.0 · 2026-12-26
