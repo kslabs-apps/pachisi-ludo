@@ -8,6 +8,7 @@
 - 2026-12-20: 1.2.0 released. The first update from inside the app is the one after it: not proven yet.
 - 2026-12-25: the lifelike board (Spec 18) on the branch `feat/spec18-lifelike-board`: 19 boards, tokens in theme shapes, the rolling die, new sounds, the game speed; meant for 1.3.0. Waits for the round on the real Pixel and the owner's yes.
 - 2026-12-26: 1.3.0 reviewed three times by a second reviewer (last answer: OK) and tested on a phone (Android 17) and a 12.7-inch tablet (Android 16); approved by the owner for Android. Not proven before the release: the update from inside the app, sounds by ear.
+- 2026-12-28: 1.4.0 on the branch `fix/extra-roll`: a six that cannot be played ends the turn, nine new boards, nine dice in thirteen colours, a cup for the win, the hiss is back, clearer settings, a Save button for names; ks-utility 0.39.0. Reviewed by a second reviewer, repaired, looked at and accepted by the owner on the tablet. Not proven before the release: the update from 1.3.0 inside the app.
 - 2026-12-17: people can use their own names ([Screens](screens.md), "Names"), on the branch `feat/player-names`.
 
 ## What works
