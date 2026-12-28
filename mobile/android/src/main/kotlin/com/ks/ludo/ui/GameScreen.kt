@@ -84,6 +84,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -123,8 +124,8 @@ private const val ENTER_MILLIS = 340
 private const val READ_MILLIS = 700
 private const val THINK_MILLIS = 550
 private const val ONLY_MOVE_MILLIS = 400
-private const val BURST_MILLIS = 650
-private const val CELEBRATION_MILLIS = 3400
+private const val BURST_MILLIS = 1100
+private const val CELEBRATION_MILLIS = PartyMotion.MILLIS
 private const val RESULT_HOLD_MILLIS = 1000L
 
 /** The clock and the battery of the phone in white over a dark table; as the app's theme has it when the game closes. */
@@ -685,7 +686,8 @@ private fun PlayerPad(
 }
 
 /**
- * The win celebration dialog: confetti, trophy, places, and tap-to-skip / play again.
+ * The win celebration dialog: the cup, the winner's name, the places, confetti and fireworks around them, and
+ * tap-to-skip / play again. After [CELEBRATION_MILLIS] it all stands still.
  */
 @Composable
 private fun OverDialog(state: GameState, names: Map<LudoColor, String>, onAgain: () -> Unit, onNew: () -> Unit) {
@@ -694,75 +696,102 @@ private fun OverDialog(state: GameState, names: Map<LudoColor, String>, onAgain:
     val scheme = MaterialTheme.colorScheme
     val people = state.players.filter { it.kind == PlayerKind.HUMAN }
     val you = people.size == 1 && people.first().color in winners
-    val party = remember { Animatable(0f) }
+    val context = LocalContext.current
+    val party = remember { Animatable(if (animationsOff(context)) 1f else 0f) }
     LaunchedEffect(Unit) { party.animateTo(1f, tween(CELEBRATION_MILLIS, easing = LinearEasing)) }
     Dialog(onDismissRequest = onNew, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         // A second tap meant for the winning move must not throw the result away.
         val openedAt = remember { SystemClock.uptimeMillis() }
-        Box(
+        BoxWithConstraints(
             Modifier.fillMaxSize().safeDrawingPadding().pointerInput(Unit) {
                 detectTapGestures { if (SystemClock.uptimeMillis() - openedAt > RESULT_HOLD_MILLIS) onNew() }
             },
             contentAlignment = Alignment.Center,
         ) {
-            Confetti(winners.map { colors[it].fill }, party::value, from = Offset(0.5f, 0.3f), modifier = Modifier.fillMaxSize())
+            val beside = maxWidth > maxHeight && maxHeight < 480.dp
+            val tight = maxHeight < 700.dp
+            val outer = if (beside) 8.dp else 16.dp
+            val inner = if (tight) 16.dp else 24.dp
+            val gap = if (tight) 4.dp else 8.dp
+            val room = maxHeight - (outer + inner) * 2
+            val wide = maxWidth >= 600.dp
+            val dyes = winners.map { colors[it].fill }
+            Confetti(dyes, party::value, near = false, modifier = Modifier.fillMaxSize())
             Surface(
-                modifier = Modifier.padding(16.dp).widthIn(min = 280.dp, max = 560.dp).pointerInput(Unit) { detectTapGestures { } },
+                modifier = Modifier.padding(outer).widthIn(min = 280.dp, max = if (beside) 680.dp else 560.dp).pointerInput(Unit) { detectTapGestures { } },
                 shape = MaterialTheme.shapes.extraLarge,
                 color = scheme.surfaceContainerHigh,
                 border = BorderStroke(2.dp, Gold),
             ) {
-                Column(
-                    Modifier.verticalScroll(rememberScrollState()).padding(24.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Trophy(colors[winners.first()].fill, party::value, Modifier.size(72.dp).align(Alignment.CenterHorizontally))
-                    if (you) {
-                        Text(
-                            stringResource(R.string.over_you),
-                            style = MaterialTheme.typography.headlineSmall, color = scheme.primary,
-                            textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
-                    val won = @Composable { who: List<String> ->
-                        if (who.size == 2) stringResource(R.string.over_team, who[0], who[1]) else stringResource(R.string.over_winner, who.first())
-                    }
-                    Text(
-                        won(winners.map { playerName(it, names) }),
-                        style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth().spokenAs(won(winners.map { spokenName(it, names) })).semantics { heading() },
-                    )
-                    val rows = if (winners.size == 2) winners else state.places
-                    rows.forEachIndexed { index, color ->
-                        val first = color in winners
-                        Row(
-                            Modifier.fillMaxWidth().then(
-                                if (first) Modifier.background(colors[color].fill.copy(alpha = 0.16f), MaterialTheme.shapes.small) else Modifier,
-                            ).padding(vertical = 4.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Spacer(Modifier.width(0.dp))
-                            TokenBadge(color, Modifier.size(28.dp))
-                            val place = @Composable { name: String ->
-                                if (winners.size == 2) name else stringResource(R.string.over_place, (index + 1).toString(), name)
+                Box(Modifier.verticalScroll(rememberScrollState()).padding(inner)) {
+                    CupWithWords(
+                        room = room, beside = beside,
+                        cup = { Trophy(dyes.first(), party::value) },
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(gap)) {
+                            if (you) {
+                                Text(
+                                    stringResource(R.string.over_you),
+                                    style = MaterialTheme.typography.titleLarge, color = scheme.primary,
+                                    textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
+                            val won = @Composable { who: List<String> ->
+                                if (who.size == 2) stringResource(R.string.over_team, who[0], who[1]) else stringResource(R.string.over_winner, who.first())
+                            }
+                            // Line heights leave room for Devanagari signs, as in the theme.
+                            val big = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold).let {
+                                when {
+                                    tight -> it
+                                    !wide -> it.copy(fontSize = 28.sp, lineHeight = 40.sp)
+                                    else -> it.copy(fontSize = 36.sp, lineHeight = 51.sp)
+                                }
                             }
                             Text(
-                                place(playerName(color, names)),
-                                style = MaterialTheme.typography.bodyLarge,
-                                modifier = Modifier.spokenAs(place(spokenName(color, names))),
+                                won(winners.map { playerName(it, names) }),
+                                style = big, textAlign = TextAlign.Center,
+                                modifier = Modifier.fillMaxWidth().spokenAs(won(winners.map { spokenName(it, names) })).semantics { heading() },
                             )
+                            val rows = if (winners.size == 2) winners else state.places
+                            // Two places in a line where height is short.
+                            rows.withIndex().chunked(if (beside) 2 else 1).forEach { line ->
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    for ((index, color) in line) {
+                                        val first = color in winners
+                                        Row(
+                                            Modifier.weight(1f).then(
+                                                if (first) Modifier.background(colors[color].fill.copy(alpha = 0.16f), MaterialTheme.shapes.small) else Modifier,
+                                            ).padding(vertical = 4.dp),
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            Spacer(Modifier.width(0.dp))
+                                            TokenBadge(color, Modifier.size(28.dp))
+                                            val place = @Composable { name: String ->
+                                                if (winners.size == 2) name else stringResource(R.string.over_place, (index + 1).toString(), name)
+                                            }
+                                            Text(
+                                                place(playerName(color, names)),
+                                                style = MaterialTheme.typography.bodyLarge,
+                                                modifier = Modifier.spokenAs(place(spokenName(color, names))),
+                                            )
+                                        }
+                                    }
+                                    if (line.size == 1 && beside) Spacer(Modifier.weight(1f))
+                                }
+                            }
+                            FlowRow(
+                                Modifier.fillMaxWidth().padding(top = if (tight) 4.dp else 16.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                TextButton(onClick = onNew) { Text(stringResource(R.string.over_setup)) }
+                                Button(onClick = onAgain, shape = MaterialTheme.shapes.small) { Text(stringResource(R.string.over_again)) }
+                            }
                         }
-                    }
-                    FlowRow(
-                        Modifier.fillMaxWidth().padding(top = 16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        TextButton(onClick = onNew) { Text(stringResource(R.string.over_setup)) }
-                        Button(onClick = onAgain, shape = MaterialTheme.shapes.small) { Text(stringResource(R.string.over_again)) }
                     }
                 }
             }
+            Confetti(dyes, party::value, near = true, modifier = Modifier.fillMaxSize())
         }
     }
 }

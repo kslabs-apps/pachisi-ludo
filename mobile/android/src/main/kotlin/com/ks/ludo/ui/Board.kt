@@ -384,7 +384,7 @@ fun BoardView(
             Canvas(Modifier.fillMaxSize()) {
                 val pad = size.width * FRAME_INSET_FRACTION
                 val unit = (size.width - pad * 2f) / Board.SIZE
-                drawSparkBurst(Offset(pad, pad) + homeTriangleCenter(burst) * unit, unit, burstProgress(), theme.colors[burst].fill)
+                drawHomeBurst(Offset(pad, pad) + homeTriangleCenter(burst) * unit, unit, burstProgress(), theme.colors[burst].fill)
             }
         }
 
