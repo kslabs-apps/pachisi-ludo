@@ -1,5 +1,6 @@
 # 2026-12-28
 
+* **The win and a token home (owner)**: a 3D cup drawn with our own arithmetic, fireworks and tumbling confetti; rings and a fountain of stars for a token home ([Screens](screens.md)).
 * **Sounds and settings (owner)**: the hiss of 1.2 is back, livelier sounds for a token home and the win, a sound style; the settings in groups, two columns on a wide screen ([Screens](screens.md)).
 * **Rule (owner)**: a six that cannot be played ends the turn ([Rules](rules.md)); a second quick touch on the die no longer rolls for the next player; `LD-011`, `LudoTest`, `WholeGamesTest`, `GameControllerTest`.
 

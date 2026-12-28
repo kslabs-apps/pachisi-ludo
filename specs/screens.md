@@ -42,7 +42,7 @@ One picture, one card, one button (owner, 2026-12-25: the page before it was clu
 
 ## Result
 
-The winner or winning team, everyone's place, **Play again** (same seats and rules) and **New game**. It opens with a fanfare, confetti in the winners' colours and gold falling once over the screen (under 4 s), a gold trophy with a glow in the winner's colour, the winners' rows tinted in their colour, and **You won!** when the one person at the table won.
+The winner or winning team, everyone's place, **Play again** (same seats and rules) and **New game**. It opens with the win's sound and 5 s of celebration (`ui/Cup3D.kt`, `ui/PartyMotion.kt`): a gold cup, a real solid of about 2,900 triangles with light on it and a band and star in the winner's colour, drops in, turns and comes to rest; light beams behind it, tumbling confetti in the winners' colours and gold in front and behind, three fireworks. Then everything stands still. With the system's animations off the cup is at rest at once. The words come first and the cup takes the height they leave (88 to 260 dp); on a low, wide screen it stands beside them. The winners' rows tinted in their colour, and **You won!** when the one person at the table won.
 
 ## Settings
 
